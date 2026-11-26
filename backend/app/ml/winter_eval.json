@@ -1,0 +1,275 @@
+{
+ "data": [
+  "2026-04-18 20:00:00+00:00",
+  "2026-11-26 16:00:00+00:00"
+ ],
+ "val": [
+  "2026-10-29 16:00:00+00:00",
+  "2026-11-12 16:00:00+00:00"
+ ],
+ "test": [
+  "2026-11-12 16:00:00+00:00",
+  "2026-11-26 16:00:00+00:00"
+ ],
+ "rule": "aday seçimi yalnız doğrulama MAE'si",
+ "candidates": {
+  "A: yalnız iç iklim (canlı model)": {
+   "feats": [
+    "temp",
+    "hum",
+    "vpd"
+   ],
+   "half_life_d": null,
+   "n_train": 4663,
+   "val": {
+    "MAE": 0.097,
+    "PRAUC": 0.981,
+    "prec": 0.968,
+    "rec": 0.854,
+    "MCC": 0.819,
+    "episodes": 14.0,
+    "episode_recall": 1.0,
+    "false_alarms_per_week": 0.0,
+    "alarm_blocks": 14.0,
+    "alarm_hours": 161,
+    "alarm_hit_rate": 0.938,
+    "lead": {
+     "events": 22,
+     "caught": 0.818,
+     "median_lead_h": 1.0,
+     "iqr_h": [
+      0.25,
+      2.75
+     ],
+     "early_ge1h": 0.591
+    }
+   },
+   "test": {
+    "MAE": 0.108,
+    "PRAUC": 0.72,
+    "prec": 0.571,
+    "rec": 0.897,
+    "MCC": 0.582,
+    "episodes": 7.0,
+    "episode_recall": 1.0,
+    "false_alarms_per_week": 1.909,
+    "alarm_blocks": 10.0,
+    "alarm_hours": 100,
+    "alarm_hit_rate": 0.52,
+    "lead": {
+     "events": 14,
+     "caught": 0.786,
+     "median_lead_h": 1.0,
+     "iqr_h": [
+      0.5,
+      3.0
+     ],
+     "early_ge1h": 0.571
+    }
+   }
+  },
+  "B: + ekipman": {
+   "feats": [
+    "temp",
+    "hum",
+    "vpd",
+    "heat",
+    "fog",
+    "vent",
+    "fan"
+   ],
+   "half_life_d": null,
+   "n_train": 4663,
+   "val": {
+    "MAE": 0.088,
+    "PRAUC": 0.981,
+    "prec": 0.963,
+    "rec": 0.871,
+    "MCC": 0.829,
+    "episodes": 14.0,
+    "episode_recall": 1.0,
+    "false_alarms_per_week": 0.0,
+    "alarm_blocks": 14.0,
+    "alarm_hours": 164,
+    "alarm_hit_rate": 0.939,
+    "lead": {
+     "events": 22,
+     "caught": 0.818,
+     "median_lead_h": 1.5,
+     "iqr_h": [
+      0.25,
+      2.75
+     ],
+     "early_ge1h": 0.591
+    }
+   },
+   "test": {
+    "MAE": 0.106,
+    "PRAUC": 0.712,
+    "prec": 0.578,
+    "rec": 0.897,
+    "MCC": 0.589,
+    "episodes": 7.0,
+    "episode_recall": 1.0,
+    "false_alarms_per_week": 1.909,
+    "alarm_blocks": 10.0,
+    "alarm_hours": 94,
+    "alarm_hit_rate": 0.532,
+    "lead": {
+     "events": 14,
+     "caught": 0.786,
+     "median_lead_h": 1.0,
+     "iqr_h": [
+      0.0,
+      3.0
+     ],
+     "early_ge1h": 0.5
+    }
+   }
+  },
+  "C: + ekipman + giriş havası": {
+   "feats": [
+    "temp",
+    "hum",
+    "vpd",
+    "heat",
+    "fog",
+    "vent",
+    "fan",
+    "intake"
+   ],
+   "half_life_d": null,
+   "n_train": 4663,
+   "val": {
+    "MAE": 0.089,
+    "PRAUC": 0.981,
+    "prec": 0.974,
+    "rec": 0.854,
+    "MCC": 0.826,
+    "episodes": 14.0,
+    "episode_recall": 1.0,
+    "false_alarms_per_week": 0.0,
+    "alarm_blocks": 14.0,
+    "alarm_hours": 163,
+    "alarm_hit_rate": 0.939,
+    "lead": {
+     "events": 22,
+     "caught": 0.818,
+     "median_lead_h": 1.0,
+     "iqr_h": [
+      0.25,
+      2.75
+     ],
+     "early_ge1h": 0.591
+    }
+   },
+   "test": {
+    "MAE": 0.109,
+    "PRAUC": 0.784,
+    "prec": 0.57,
+    "rec": 0.914,
+    "MCC": 0.59,
+    "episodes": 7.0,
+    "episode_recall": 1.0,
+    "false_alarms_per_week": 1.909,
+    "alarm_blocks": 10.0,
+    "alarm_hours": 97,
+    "alarm_hit_rate": 0.536,
+    "lead": {
+     "events": 14,
+     "caught": 0.786,
+     "median_lead_h": 1.0,
+     "iqr_h": [
+      0.5,
+      3.0
+     ],
+     "early_ge1h": 0.571
+    }
+   }
+  },
+  "C+w: C, son verilere ağırlık": {
+   "feats": [
+    "temp",
+    "hum",
+    "vpd",
+    "heat",
+    "fog",
+    "vent",
+    "fan",
+    "intake"
+   ],
+   "half_life_d": 30,
+   "n_train": 4663,
+   "val": {
+    "MAE": 0.076,
+    "PRAUC": 0.969,
+    "prec": 0.922,
+    "rec": 0.86,
+    "MCC": 0.772,
+    "episodes": 14.0,
+    "episode_recall": 1.0,
+    "false_alarms_per_week": 0.538,
+    "alarm_blocks": 15.0,
+    "alarm_hours": 173,
+    "alarm_hit_rate": 0.902,
+    "lead": {
+     "events": 22,
+     "caught": 0.818,
+     "median_lead_h": 1.0,
+     "iqr_h": [
+      1.0,
+      3.0
+     ],
+     "early_ge1h": 0.636
+    }
+   },
+   "test": {
+    "MAE": 0.087,
+    "PRAUC": 0.729,
+    "prec": 0.524,
+    "rec": 0.931,
+    "MCC": 0.55,
+    "episodes": 7.0,
+    "episode_recall": 1.0,
+    "false_alarms_per_week": 1.909,
+    "alarm_blocks": 10.0,
+    "alarm_hours": 107,
+    "alarm_hit_rate": 0.495,
+    "lead": {
+     "events": 14,
+     "caught": 0.786,
+     "median_lead_h": 1.0,
+     "iqr_h": [
+      0.5,
+      3.5
+     ],
+     "early_ge1h": 0.571
+    }
+   }
+  }
+ },
+ "selected": "C+w: C, son verilere ağırlık",
+ "selected_minus_base": {
+  "MAE": {
+   "diff": -0.022,
+   "ci": [
+    -0.038,
+    -0.01
+   ]
+  },
+  "PRAUC": {
+   "diff": 0.009,
+   "ci": [
+    -0.08,
+    0.127
+   ]
+  },
+  "MCC": {
+   "diff": -0.032,
+   "ci": [
+    -0.08,
+    0.021
+   ]
+  }
+ }
+}

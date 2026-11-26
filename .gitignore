@@ -71,3 +71,6 @@ Claude outputs/
 # Simülasyon çıktıları (simulate.py üretir)
 backend/sim.json
 backend/sim.png
+
+# winter_eval.py arşiv önbelleği
+backend/data/

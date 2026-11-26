@@ -19,7 +19,8 @@ Mevcut ölçülmüş zayıflıklar: kışın alarmların yalnız %16'sı doğru,
 - Eşik değerleri kaynaktan doğrulanıp README'de kaynakça ile verilir.
 - **Bitti sayılır:** endeks API'de ve Overview'da görünür; hesaplama birim testiyle doğrulanmış.
 
-### 2. Kış kaymasının giderilmesi
+### 2. Kış kaymasının giderilmesi — ✅ deney yapıldı (`winter_eval.py`), canlı modele alınmadı
+- Sonuç: son verilere ağırlık MAE'yi anlamlı düşürdü (0,108 → 0,087), ama yanlış alarm sayısı ve erkenlik değişmedi. Ayrıntı README'de. Yanlış alarmlar için asıl kaldıraç madde 3.
 - Modele Verdify'da bulunan ek girdiler eklenir: dış sıcaklık ve nem, güneş ışınımı, ısıtıcı çalışma süresi. Geçmiş verisi yeterince geriye gitmeyen girdi kullanılmaz.
 - Son 2 hafta en başta **kilitli test** olarak ayrılır; tüm seçimler ondan önceki veriyle yapılır.
 - **Bitti sayılır:** kilitli testte eski ve yeni model aynı tabloda; alarm doğruluğu ve haftalık yanlış alarm sayısı raporlanmış.

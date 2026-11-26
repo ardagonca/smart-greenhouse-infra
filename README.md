@@ -65,6 +65,22 @@ Eğitim her blokta testten önceki veriyle (30 saat boşlukla) yapılır; güven
 - CNN-LSTM'in MAE avantajı eşli bootstrap ile anlamlıdır; PR-AUC ve MCC farkı anlamlı değildir.
 - Histerezisli alarm haftalık yanlış alarmı ham kurala göre azaltır (1,25 → 0,35).
 
+### Kış deneyi: ekipman verisi ve son verilere ağırlık (`winter_eval.py`)
+
+Verdify'ın günlük arşivlerinden Nisan–Kasım saatlik geçmişi (ekipman çalışma süreleriyle) birleştirildi. Son 14 gün (12–26 Kasım) **kilitli test**, önceki 14 gün doğrulama; aday yalnız doğrulama MAE'sine göre seçildi.
+
+| Aday | Doğrulama MAE | Test MAE | Test MCC | Alarmlı saatlerde isabet | Yanlış alarm / hafta |
+|---|---|---|---|---|---|
+| A: yalnız iç iklim (canlı model) | 0,097 | 0,108 | 0,58 | %52 | 1,9 |
+| B: + ısıtıcı, sisleme, havalandırma, fan süreleri | 0,088 | 0,106 | 0,59 | %53 | 1,9 |
+| C: B + giriş havası sıcaklığı | 0,089 | 0,109 | 0,59 | %54 | 1,9 |
+| **C+w: C, son verilere ağırlık (yarılanma 30 gün)** | **0,076** | **0,087** | 0,55 | %50 | 1,9 |
+
+- Seçilen C+w, A'ya göre test MAE'sini 0,022 kPa düşürür (eşli bootstrap, günlük bloklar: [−0,038, −0,010], anlamlı). PR-AUC ve MCC farkı anlamlı değildir.
+- **Kış yanlış alarmları değişmedi:** dört adayda da haftada 1,9 yanlış alarm ve aynı erkenlik (14 olayın %79'u yakalandı, medyan 1 saat). Tahmin hatası azalsa da VPD gece eşiğin hemen çevresinde dolaştığı için alarm kararları değişmiyor. Bu sorunun çözümü tahmin modelinde değil alarm kuralındadır (yol haritası madde 3).
+- Ekipman süreleri tek başına küçük katkı yapar; asıl iyileşme son verilere ağırlıktan gelir (mevsim değişimine uyum).
+- Canlı model değiştirilmedi: C+w, veritabanında tutulmayan ekipman sütunlarına ihtiyaç duyar.
+
 ### Görüntü modeli (309 özgün fotoğraf grubu, 5 katlı grup bazlı çapraz doğrulama)
 
 | Ölçüt | CNN (ConvNeXt-Tiny) | Renk tabanlı yöntem |
