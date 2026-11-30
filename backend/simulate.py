@@ -144,11 +144,21 @@ if __name__ == "__main__":
     elif a.demo:
         from math import erf, sqrt
         from app.ml.forecast import THR, _get, load
+        import pandas as pd
+        from app.advice import advise
+        from winter_eval import frame, history
         w = pick_episode(load()["vpd"], THR)
-        s = simulate(None, window=w)
-        out = {k: s[k] for k in ("threshold", "train_until")}
+        s = simulate(a.leaf, window=w)  # --leaf verilirse: alarmdan 1 saat sonra yüklenen fotoğraf (senaryo)
+        out = {k: s[k] for k in ("threshold", "train_until", "leaf", "leaf_time")}
         sg = _get()["sigma"]  # canlı modelin olasılık ölçeği (predict() ile aynı formül)
-        out["rows"] = [{**{k: r[k] for k in ("time", "vpd", "pred_6h", "actual_6h", "alarm", "priority")},
+        eq = frame(history())  # o saatteki gerçek ekipman durumu (Verdify arşivi) -> o saatin önerisi
+        def adv(r):
+            t = pd.Timestamp(r["time"])
+            if not r["alarm"] or t not in eq.index:
+                return []
+            e = eq.loc[t]
+            return advise(True, float(e["temp"]), {"heat1": e["heat"], "fog": e["fog"], "vent": e["vent"], "fan1": e["fan"]})
+        out["rows"] = [{**{k: r[k] for k in ("time", "vpd", "pred_6h", "actual_6h", "alarm", "priority")}, "advice": adv(r),
                         "risk_probability": round(0.5 * (1 + erf((THR - r["pred_6h"]) / (sg * sqrt(2)))), 3)} for r in s["rows"]]
         with open(os.path.join("app", "ml", "demo_replay.json"), "w", encoding="utf-8") as f:
             json.dump(out, f, ensure_ascii=False, separators=(",", ":"))

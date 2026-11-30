@@ -22,11 +22,11 @@ function App() {
   // Demo açıkken canlı veri (WebSocket dahil) state'te akmaya devam eder; yalnız gösterilen değerler tekrar satırından gelir
   useEffect(() => {
     if (!demo || demoRows) return;
-    fetch(`${API}/api/demo/replay`).then(r => r.json()).then(j => j.data && setDemoRows(j.data.rows)).catch(() => setDemo(false));
+    fetch(`${API}/api/demo/replay`).then(r => r.json()).then(j => j.data && setDemoRows(j.data.rows.map(row => ({ ...row, leaf: j.data.leaf_time && row.time >= j.data.leaf_time ? j.data.leaf : null })))).catch(() => setDemo(false));
   }, [demo, demoRows]);
   const r = demo && demoRows ? demoRows[demoI] : null;
   const shownSensor = r ? { ...sensorData, vpd: r.vpd, time: r.time } : sensorData;
-  const shownRisk = r ? { risk_probability: r.risk_probability, is_high_risk: r.alarm, priority: r.priority } : aiRisk;
+  const shownRisk = r ? { risk_probability: r.risk_probability, is_high_risk: r.alarm, priority: r.priority, advice: r.advice } : aiRisk;
 
   useEffect(() => {
     let ws = null;

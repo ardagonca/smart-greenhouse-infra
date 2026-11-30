@@ -54,7 +54,7 @@ docker exec greenhouse_api python alarm_curve.py            # olasılıklı alar
 docker exec greenhouse_api python advice_eval.py            # önerilerin gerçek kontrolcüyle karşılaştırması -> app/ml/advice_eval.json
 ```
 
-**Demo modu:** Arayüzdeki "Demo" düğmesi, 25–27 Ekim 2026'daki gerçek bir düşük VPD olayını (44 saat, model yalnız olaydan önceki veriyle eğitilmiş) saat başına 1,5 saniyede oynatır. Kapatınca canlı veriye dönülür.
+**Demo modu:** Arayüzdeki "Demo" düğmesi, 25–27 Ekim 2026'daki gerçek bir düşük VPD olayını (44 saat, model yalnız olaydan önceki veriyle eğitilmiş) saat başına 1,5 saniyede oynatır: tahmin, alarm, o saatteki gerçek ekipman durumuna göre öneri ve öncelik. Alarm açıldıktan 1 saat sonra gerçek bir mildiyö fotoğrafının model sonucu **senaryo** olarak eklenir (ekranda belirtilir; `simulate.py --demo --leaf <foto>`). Kapatınca canlı veriye dönülür.
 
 **Testler:** Her push'ta GitHub Actions (`.github/workflows/tests.yml`) backend öz-testlerini (tahmin matematiği, enfeksiyon kuralı, bridge kuyruğu, publisher, alarm önceliği, lezyon, simülasyon, öneriler) ve arayüz derlemesini çalıştırır.
 

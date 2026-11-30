@@ -25,6 +25,7 @@ export default function DemoBar({ rows, on, onToggle, i, setI }) {
         <span>{i + 1}/{rows.length} saat</span>
       </>}
       <button style={btn} onClick={onToggle}>Demoyu kapat</button>
+      {rows?.[i]?.leaf && <span style={{ flexBasis: '100%' }}>Senaryo: alarm açıldıktan 1 saat sonra yüklenen yaprak fotoğrafı (gerçek model sonucu) → {rows[i].leaf.diagnosis} (güven %{Math.round(rows[i].leaf.confidence * 100)})</span>}
     </div>
   );
 }
