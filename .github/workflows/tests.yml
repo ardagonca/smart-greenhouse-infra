@@ -21,6 +21,7 @@ jobs:
       - run: python -m ingest.test_publisher
       - run: python -m app.vision
       - run: python -m app.ml.lesion
+      - run: python -m app.advice
       - run: python -c "import simulate; simulate._selftest()"
 
   frontend:

@@ -113,6 +113,7 @@ async def insert_metrics(data_dict: dict, ai_risk_score: float = None, is_high_r
             is_high_risk)
     except Exception as e:
         print(f"DB Insert Error: {e}")
+        raise  # çağıran karar versin: bağlantı hatasında köprü ölçümü diske alıp yeniden gönderir
 
 async def get_historical_data(hours: int = 24):
     """

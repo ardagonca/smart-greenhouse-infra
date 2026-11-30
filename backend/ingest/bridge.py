@@ -16,7 +16,11 @@ def forward(payload, tries=5):
     """API'ye en çok `tries` kez dener (API yeniden başlıyor olabilir). Başarısızsa False."""
     for attempt in range(tries):
         try:
-            requests.post(API, json=payload, timeout=30).raise_for_status()
+            r = requests.post(API, json=payload, timeout=30)
+            if 400 <= r.status_code < 500:  # bozuk ölçüm: tekrar göndermek düzeltmez, kuyruğu da tıkamasın
+                print(f"API ölçümü reddetti ({r.status_code}), atlandı: {payload.get('timestamp')}", flush=True)
+                return True
+            r.raise_for_status()
             return True
         except requests.RequestException as e:
             print(f"API'ye iletilemedi ({attempt + 1}/{tries}): {e}", flush=True)

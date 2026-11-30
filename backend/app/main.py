@@ -42,9 +42,10 @@ async def api_telemetry(payload: dict):
     
     try:
         await insert_metrics(payload)
-    except Exception as e:
-        print(f"Database Insert Error: {e}")
-        
+    except (ValueError, TypeError) as e:  # bozuk ölçüm: yeniden denemek düzeltmez, köprü atar
+        return JSONResponse(status_code=422, content={"detail": f"Geçersiz ölçüm: {e}"})
+    except Exception:  # bağlantı/DNS: kaydedilmedi, köprü diske alıp sonra yeniden göndersin
+        return JSONResponse(status_code=503, content={"detail": "Ölçüm veritabanına yazılamadı"})
     return {"status": "success"}
 
 async def broadcast_message(message: dict):
