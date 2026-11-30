@@ -1,0 +1,42 @@
+{
+ "esik_vpd": 0.8,
+ "saat_sayisi": 5419,
+ "vpd_alti_saat": 1793,
+ "aralik": [
+  "2026-04-18 20:00:00+00:00",
+  "2026-11-30 14:00:00+00:00"
+ ],
+ "sonuc": {
+  "sisleme_durdur": {
+   "oneri_saatleri": {
+    "n": 13,
+    "uyum": 0.385
+   },
+   "taban_vpd_yuksek": {
+    "n": 1080,
+    "uyum": 0.667
+   }
+  },
+  "isitma_ac": {
+   "oneri_saatleri": {
+    "n": 648,
+    "uyum": 0.287
+   },
+   "taban_vpd_yuksek": {
+    "n": 2287,
+    "uyum": 0.043
+   }
+  },
+  "havalandirma_ac": {
+   "oneri_saatleri": {
+    "n": 1207,
+    "uyum": 0.225
+   },
+   "taban_vpd_yuksek": {
+    "n": 1239,
+    "uyum": 0.369
+   }
+  }
+ },
+ "not": "Uyum = denetleyicinin sonraki 2 saatte önerilen yönde hareketi (sisleme azaldı, ısıtma >= +5 dk arttı, havalandırma/fan açıldı). Nedensellik değil; taban oran karşılaştırma içindir."
+}
