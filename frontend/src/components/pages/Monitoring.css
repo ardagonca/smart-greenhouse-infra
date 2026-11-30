@@ -1,6 +1,7 @@
 /* Monitoring sayfası: tek vurgu "anlık durum şeridi" + kameralar; geri kalanı sessiz */
 .mn { --ink: #0f172a; --line: #e2e8f0;
   flex: 1; display: flex; flex-direction: column; gap: 32px; overflow-y: auto; overflow-x: hidden; padding-right: 4px; position: relative; min-width: 0; }
+.mn > * { flex-shrink: 0; } /* kaydırılan flex sütunda overflow:hidden kartlar (anlık durum şeridi) 0 yüksekliğe ezilmesin */
 .mn button { font: inherit; cursor: pointer; }
 .mn :focus-visible { outline: 3px solid var(--accent-blue); outline-offset: 2px; border-radius: 6px; }
 .mn h2, .mn h3 { color: var(--ink); margin: 0; }
@@ -15,21 +16,10 @@
 .mn-refresh time { color: var(--text-muted); font-weight: 500; font-variant-numeric: tabular-nums; }
 
 /* Anlık durum şeridi */
-.mn-strip { background: #fff; border-radius: var(--radius-card); box-shadow: var(--shadow-card); overflow: hidden; }
-.mn-verdict { display: flex; align-items: center; gap: 14px; padding: 20px 28px; border-bottom: 1px solid var(--line); }
-.mn-verdict-mark { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 1.2rem; font-weight: 800; flex: none; background: #f1f5f9; color: var(--text-muted); }
-.mn-verdict.ok .mn-verdict-mark { background: var(--ok-bg); color: var(--ok); }
-.mn-verdict.warn .mn-verdict-mark { background: var(--warn-bg); color: var(--warn); }
-.mn-verdict.bad .mn-verdict-mark { background: var(--bad-bg); color: var(--bad); }
-.mn-verdict strong { display: block; font-size: 1.35rem; font-weight: 700; color: var(--ink); }
-.mn-verdict span.d { font-size: 0.85rem; color: var(--text-muted); }
-.mn-readings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.mn-reading { padding: 22px 28px 20px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.mn-reading + .mn-reading { border-left: 1px solid var(--line); }
-.mn-reading h3 { font-size: 0.9rem; font-weight: 600; color: var(--text-muted); }
+.mn-verdict-mark { width: 40px; height: 40px; border-radius: 50%; display: grid !important; /* Swap satır içi inline-block verir */ place-items: center; font-size: 1.2rem; font-weight: 800; flex: none; background: #f1f5f9; color: var(--text-muted); }
 .mn-val { display: flex; align-items: baseline; gap: 6px; }
 .mn-val b { font-size: 2.6rem; line-height: 1; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
-.mn-val span { font-size: 0.95rem; color: var(--text-muted); }
+.mn-val > span { font-size: 0.95rem; color: var(--text-muted); } /* yalnız birim; sayı da <b> içinde span */
 .mn-state { display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; font-weight: 600; color: var(--text-muted); }
 .mn-state i { font-style: normal; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 0.7rem; font-weight: 800; background: #f1f5f9; }
 .mn-state.ok { color: var(--ok); } .mn-state.ok i { background: var(--ok-bg); }
@@ -43,7 +33,6 @@
 .mn-sec-head h3 { font-size: 1.2rem; font-weight: 700; }
 
 /* Kameralar */
-.mn-cams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .mn-cam figure { margin: 0; }
 .mn-cam-frame { position: relative; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: #0f172a; }
 .mn-cam-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -55,23 +44,12 @@
 .mn-cam figcaption strong { color: var(--ink); font-weight: 600; }
 
 /* Aktüatörler + bölgeler */
-.mn-two { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .mn-panel { background: #fff; border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: 24px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.mn-seg { display: inline-flex; background: #f1f5f9; padding: 4px; border-radius: 999px; gap: 2px; flex-wrap: wrap; }
-.mn-seg button { min-height: 44px; border: 0; background: transparent; color: #475569; padding: 6px 14px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
-.mn-seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
 
-.mn-act { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; padding: 14px 0; border-top: 1px solid var(--line); }
-.mn-act:first-of-type { border-top: 0; padding-top: 0; }
-.mn-act h4 { margin: 0; font-size: 0.95rem; font-weight: 600; color: var(--ink); }
-.mn-act p { margin: 2px 0 0; font-size: 0.8rem; color: var(--text-muted); grid-column: 1; }
-.mn-act-side { grid-row: 1 / span 2; grid-column: 2; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-.mn-act .mv-run { grid-column: 1 / -1; margin-top: 6px; }
 .mn-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: #f1f5f9; color: var(--text-soft); white-space: nowrap; }
 .mn-pill.on { background: var(--ok-bg); color: var(--ok); }
 .mn-pill.open { background: #eff6ff; color: #1d4ed8; }
 .mn-link { min-height: 44px; min-width: 44px; background: none; border: 0; padding: 2px 0; color: #1d4ed8; font-size: 0.78rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-.mn-rt { font-size: 0.78rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
 .mn-zone { padding: 14px 0; border-top: 1px solid var(--line); }
 .mn-zone:first-of-type { border-top: 0; padding-top: 0; }
@@ -79,7 +57,6 @@
 .mn-zone-head h4 { margin: 0; font-size: 0.95rem; font-weight: 600; color: var(--ink); }
 .mn-zone-vals { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 8px; font-size: 0.8rem; color: var(--text-muted); }
 .mn-zone-vals b { display: block; font-size: 1.15rem; color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
-.mn-zone-foot { margin-top: 8px; font-size: 0.78rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .mn-empty { font-size: 0.88rem; color: var(--text-muted); padding: 8px 0; }
 
 /* Olay günlüğü */
@@ -101,17 +78,47 @@
 .mn-dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 20px; margin: 0; font-size: 0.88rem; }
 .mn-dl dt { color: var(--text-muted); } .mn-dl dd { margin: 0; font-weight: 600; color: var(--ink); }
 
+/* Izgara düzeni: solda durum kutucukları, sağda kamera + ekipman */
+.mn-bento { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 20px; align-items: start; }
+.mn-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.mn-tile { background: #fff; border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; min-height: 180px; min-width: 0; }
+.mn-tile h3 { font-size: 0.85rem; font-weight: 600; color: var(--text-muted); }
+.mn-tile .mv-spark { margin-top: auto; }
+.mn-val .pre { font-size: 1.4rem; color: var(--text-muted); font-weight: 600; }
+.mn-tile-hero { background: #334155; }
+.mn-tile-hero.ok { background: #15803d; } .mn-tile-hero.warn { background: #b45309; } .mn-tile-hero.bad { background: #b91c1c; }
+.mn-tile-hero h3, .mn-tile-hero .d { color: rgba(255, 255, 255, 0.85); }
+.mn-tile-hero strong { color: #fff; font-size: 1.35rem; line-height: 1.2; margin-top: auto; }
+.mn-tile-hero .d { font-size: 0.8rem; }
+.mn-tile-hero .mn-verdict-mark { background: rgba(255, 255, 255, 0.2) !important; color: #fff !important; }
+.mn-main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.mn-val .pre { margin-right: -4px; }
+.mn-side { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.mn-camcard { position: relative; }
+.mn-camcard .mn-cam-frame { aspect-ratio: 4 / 3; }
+.mn-cam-switch { position: absolute; top: 10px; right: 10px; display: flex; gap: 4px; }
+.mn-cam-switch button { min-width: 36px; min-height: 36px; border: 0; border-radius: 10px; background: rgba(15, 23, 42, 0.6); color: #fff; font-weight: 700; }
+.mn-cam-switch button[aria-pressed="true"] { background: #fff; color: var(--ink); }
+.mn-dev { gap: 8px; padding: 20px; }
+.mn-dev-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.mn-dev-head .mn-sub { margin: 0; }
+.mn-dev-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 12px; background: #f8fafc; text-align: left; color: var(--ink); }
+.mn-dev-row:hover { background: #f1f5f9; }
+.mn-dev-row .n { flex: 1; min-width: 0; font-size: 0.85rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mn-dev-row .h { font-size: 0.78rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.mn-dot { width: 8px; height: 8px; border-radius: 50%; background: #cbd5e1; flex: none; }
+.mn-dot.on { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-bg); }
+.mn-dot.unk { background: transparent; border: 1.5px dashed #94a3b8; }
+.mn-zones { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.mn-zones .mn-zone { padding: 18px 20px; gap: 8px; border-top: 0; }
+
 @media (max-width: 1100px) {
-  .mn-readings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .mn-reading:nth-child(3) { border-left: 0; }
-  .mn-reading:nth-child(n+3) { border-top: 1px solid var(--line); }
-  .mn-two, .mn-cams { grid-template-columns: 1fr; }
+  .mn-bento { grid-template-columns: 1fr; }
+  .mn-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 560px) {
   .mn { gap: 24px; }
-  .mn-readings { grid-template-columns: 1fr; }
-  .mn-reading + .mn-reading { border-left: 0; border-top: 1px solid var(--line); }
-  .mn-verdict, .mn-reading { padding-left: 18px; padding-right: 18px; }
+  .mn-tiles { grid-template-columns: 1fr; }
   .mn-val b { font-size: 2.2rem; }
   .mn-log li { grid-template-columns: 20px 1fr; }
   .mn-log .t, .mn-log .m { grid-column: 2; }
@@ -121,5 +128,3 @@
 
 .mn-pill.unk { background: #e2e8f0; color: var(--text-soft); font-style: italic; }
 .mn-refresh.off { border-color: var(--bad); color: var(--bad); }
-.mn-reading h3 small { font-weight: 500; font-size: 0.75rem; }
-.mn-verdict span.mn-rule { display: block; margin-top: 4px; font-size: 0.75rem; }

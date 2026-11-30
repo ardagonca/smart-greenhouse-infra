@@ -33,7 +33,7 @@ export default function LeafCheck() {
   return (
     <section className="lc" aria-labelledby="lc-h">
       <h3 id="lc-h">Marul Yaprağı Hastalık Kontrolü</h3>
-      <p className="lc-note">Bir marul yaprağı fotoğrafı yükleyin; model mildiyö, diğer mantar, bakteriyel ve viral belirtileri arar.</p>
+      <p className="lc-note">Mildiyö · diğer mantar · bakteriyel · viral</p>
       <div className="lc-row">
         <label>Yaprak görüntüsü: <input type="file" accept="image/*" onChange={pick} disabled={busy} /></label>
         {prev && <img className="lc-prev" src={prev} alt="Seçilen yaprak önizlemesi" />}
@@ -67,16 +67,16 @@ export default function LeafCheck() {
                     {r.occlusion.grid.flat().map((v, i) => <i key={i} style={{ background: `rgba(239,68,68,${(v * 0.6).toFixed(2)})` }} />)}
                   </div>
                 </div>
-                <figcaption className="lc-note">Kırmızı bölgeler kapatıldığında modelin güveni en çok düşen yerler</figcaption>
+                <figcaption className="lc-note" title="Bölge kapatıldığında modelin güveni ne kadar düşüyorsa o kadar kırmızı">Kırmızı: kararı en çok etkileyen bölgeler</figcaption>
               </figure>
             )}
             <p>{r.recommendation}</p>
             {r.note && <p className="lc-note">{r.note}</p>}
-            {r.macro_f1 && <p className="lc-note">Model makro-F1: {r.macro_f1.value.toFixed(2).replace('.', ',')} (%95 GA {r.macro_f1.ci.map((v) => v.toFixed(2).replace('.', ',')).join('–')}, 5 katlı çapraz doğrulama)</p>}
+            {r.macro_f1 && <p className="lc-note" title="%95 güven aralığı, 5 katlı çapraz doğrulama">Makro-F1 {r.macro_f1.value.toFixed(2).replace('.', ',')} ({r.macro_f1.ci.map((v) => v.toFixed(2).replace('.', ',')).join('–')})</p>}
           </>
         )}
       </div>
-      <p className="lc-warn">Az sayıda açık lisanslı fotoğrafla (309 özgün görüntü grubu) eğitildi; mantar ve bakteri sınıflarında zayıftır, kesin tanı yerine geçmez.</p>
+      <p className="lc-warn" title="309 özgün görüntü grubuyla eğitildi; mantar ve bakteri sınıflarında zayıf">Kesin tanı yerine geçmez.</p>
     </section>
   );
 }

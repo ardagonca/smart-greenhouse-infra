@@ -106,7 +106,7 @@ export default function MonitoringCharts() {
     <div className="mc-head">
       <div>
         <h3>Geçmiş grafikleri</h3>
-        <p>Verdify genel panosu ve saatlik arşiv. Saatler Denver (Colorado) saatidir, tarayıcı saatinden farklı olabilir.</p>
+        <p>Saatler Denver (Colorado) saatidir.</p>
       </div>
       <div className="mc-seg" role="group" aria-label="Zaman aralığı">
         {[7, 14, 30].map(n => (
@@ -140,7 +140,7 @@ export default function MonitoringCharts() {
       {status === 'error' && <div className="mc-note" role="alert">Güncel veri alınamadı, son başarılı veri gösteriliyor.</div>}
 
       <motion.div className="mc-grid" aria-busy={loading} animate={{ opacity: loading ? 0.5 : 1 }} transition={{ duration: reduce ? 0 : 0.25 }}>
-        <Card title="VPD Dağılımı" sub={`Son ${d.days} gün, saatlik ortalamalar (Denver saati) · hedef bandında %${total ? Math.round((inTarget / total) * 100) : 0}`}
+        <Card title="VPD Dağılımı" sub={`Son ${d.days} gün · hedef bandında %${total ? Math.round((inTarget / total) * 100) : 0}`}
           right={<div className="mc-legend"><span><i style={{ background: '#2563eb' }} />Nemli &lt;0,8</span><span><i style={{ background: '#10b981' }} />Hedef 0,8–1,2</span><span><i style={{ background: '#fcd34d' }} />Kuru &gt;1,2</span></div>}>
           <div className="mc-chart">
             <Reveal k={d.days}>
@@ -159,7 +159,7 @@ export default function MonitoringCharts() {
           </div>
         </Card>
 
-        <Card title="Ekipman Çalışma Süresi" sub={`Günlük toplam (dk) · son ${d.days} gün · Denver (Colorado) saati`}>
+        <Card title="Ekipman Çalışma Süresi" sub={`Günlük toplam (dk) · son ${d.days} gün`}>
           <div className="mc-chart">
             <Reveal k={d.days}>
               <ResponsiveContainer width="100%" height="100%">
@@ -179,7 +179,7 @@ export default function MonitoringCharts() {
           </div>
         </Card>
 
-        <Card title="Bölge Sıcaklıkları" sub="Son 24 saat, saatlik ortalama (°C) · Denver (Colorado) saati">
+        <Card title="Bölge Sıcaklıkları" sub="Son 24 saat (°C)">
           <div className="mc-chart">
             <Reveal k="zones">
               <ResponsiveContainer width="100%" height="100%">
@@ -198,7 +198,7 @@ export default function MonitoringCharts() {
           </div>
         </Card>
 
-        <Card title="Sıcaklık ve Hedef Bandı" sub="Son 24 saat, saatlik ortalama (°C) · Denver (Colorado) saati · gölge: hedef aralığı">
+        <Card title="Sıcaklık ve Hedef Bandı" sub="Son 24 saat · gölge: hedef aralığı">
           <div className="mc-chart">
             <Reveal k="band">
               <ResponsiveContainer width="100%" height="100%">
@@ -216,7 +216,7 @@ export default function MonitoringCharts() {
           </div>
         </Card>
 
-        <Card wide title="VPD Isı Haritası" sub="Denver (Colorado) saati · saat × gün · ortalama VPD (kPa)"
+        <Card wide title="VPD Isı Haritası" sub="Saat × gün · ortalama VPD (kPa)"
           right={<div className="mc-scale"><span>0,4 (nemli)</span><i /><span>1,8 (kuru)</span></div>}>
           <div className="mc-heat" tabIndex={0} role="region" aria-label={`VPD ısı haritası, ${heatDays.length} gün, saatlik ortalama kPa, Denver saati. Koyu mor nemli, sarı kuru. Gün özetleri aşağıdaki tabloda.`}>
             <div className="mc-heat-hours" aria-hidden="true">
@@ -237,7 +237,7 @@ export default function MonitoringCharts() {
               </div>
             ))}
           </div>
-          <p className="mc-heat-read" aria-live="polite">{sel || 'Değeri görmek için bir hücreye dokunun veya tıklayın.'}</p>
+          <p className="mc-heat-read" aria-live="polite">{sel || 'Değer için bir hücreye tıklayın.'}</p>
           <table className="mc-sr">
             <caption>VPD günlük özeti (Denver saati)</caption>
             <thead><tr><th>Gün</th><th>Ortalama VPD (kPa)</th><th>En kuru saat</th></tr></thead>

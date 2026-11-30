@@ -33,11 +33,11 @@ export function RuntimeBar({ minutes, running }) {
   if (minutes == null) return null;
   const pct = Math.min(100, (minutes / 1440) * 100);
   return (
-    <div className="mv-run" title={`${minutes} dk / 1440 dk`}>
+    <div className="mv-run" title={`${minutes} dk / 1440 dk (%${Math.round(pct)})`}>
       <div className="mv-run-track">
         <motion.div className={`mv-run-fill${running ? ' on' : ''}`} initial={{ scaleX: reduce ? pct / 100 : 0 }} animate={{ scaleX: pct / 100 }} transition={{ duration: reduce ? 0 : 0.8, ease: 'easeOut' }} />
       </div>
-      <span>%{pct < 10 ? pct.toFixed(1) : Math.round(pct)}</span>
+      <span>{(minutes / 60).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} sa</span>
     </div>
   );
 }

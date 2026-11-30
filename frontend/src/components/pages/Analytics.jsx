@@ -48,6 +48,14 @@ function LineBlock({ data, dataKey, name, stroke, width, limit, animate, domain 
   );
 }
 
+// Başlık yanında dönemin özeti: ortalama ve aralık
+function Stat({ data, k }) {
+  const v = data.map((d) => d[k]).filter((x) => typeof x === 'number');
+  if (!v.length) return null;
+  const f = (x) => x.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
+  return <span className="an-stat">ort {f(v.reduce((a, b) => a + b, 0) / v.length)} · {f(Math.min(...v))}–{f(Math.max(...v))}</span>;
+}
+
 function downloadCsv(rows, slug) {
   const lines = ['zaman,sicaklik_c,nem,vpd_kpa,risk', ...rows.map(d => [d.time, d.temp, d.hum, d.vpd, d.risk].join(','))];
   const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' }));
@@ -116,7 +124,7 @@ export default function Analytics() {
       <div className="an-head">
         <div>
           <h2>Geçmiş veri analizi</h2>
-          <p>Sera ölçümlerinin {range.label.toLowerCase()} içindeki seyri · saatler yerel saat (tarayıcı)</p>
+          <p>{range.label} · yerel saat</p>
         </div>
         <div className="an-tools">
             <div className="an-seg" role="group" aria-label="Zaman aralığı">
@@ -124,7 +132,7 @@ export default function Analytics() {
                 <button key={r.hours} type="button" aria-pressed={range === r} className={range === r ? 'on' : ''} onClick={() => pick(r)}>{r.label}</button>
               ))}
             </div>
-            {data.length > 0 && <button type="button" className="an-btn" onClick={() => downloadCsv(data, range.slug)}>CSV olarak indir ({range.label.toLowerCase()})</button>}
+            {data.length > 0 && <button type="button" className="an-btn" onClick={() => downloadCsv(data, range.slug)}>CSV indir</button>}
         </div>
       </div>
 
@@ -175,7 +183,6 @@ export default function Analytics() {
             <div className="an-hero-top">
               <div>
                 <h3 id="an-vpd-hero">Ortalama VPD (kPa)</h3>
-                <p className="an-hero-sub">Saatlik ortalama buhar basıncı açığı. Kesikli çizgi {fmt(VPD_RISK_LIMIT)} kPa: bunun altı yüksek nem riski demektir.</p>
               </div>
               {vpds.length > 0 && (
                 <div className="an-peak">
@@ -192,16 +199,14 @@ export default function Analytics() {
 
           <motion.div variants={item} className="an-minor">
             <section aria-labelledby="an-temp">
-              <h3 id="an-temp">Ortalama sıcaklık (°C)</h3>
-              <p>Saatlik ortalama iç ortam sıcaklığı</p>
+              <h3 id="an-temp">Sıcaklık (°C) <Stat data={data} k="temp" /></h3>
               <div className="an-minor-chart" role="img" aria-label="Ortalama sıcaklık grafiği, °C">
                 <LineBlock data={data} dataKey="temp" name="Sıcaklık (°C)" stroke="#2563eb" width={2} animate={animate} />
               </div>
             </section>
 
             <section aria-labelledby="an-hum">
-              <h3 id="an-hum">Ortalama nem (%)</h3>
-              <p>Saatlik ortalama iç ortam bağıl nemi</p>
+              <h3 id="an-hum">Nem (%) <Stat data={data} k="hum" /></h3>
               <div className="an-minor-chart" role="img" aria-label="Ortalama nem grafiği, yüzde">
                 <LineBlock data={data} dataKey="hum" name="Nem (%)" stroke="#0891b2" width={2} animate={animate} />
               </div>
@@ -209,8 +214,7 @@ export default function Analytics() {
 
             {hasRisk && (
             <section aria-labelledby="an-vpd">
-              <h3 id="an-vpd">Ortalama VPD (kPa)</h3>
-              <p>Kesikli çizgi: {fmt(VPD_RISK_LIMIT)} kPa altı yüksek nem riski</p>
+              <h3 id="an-vpd">VPD (kPa) <Stat data={data} k="vpd" /></h3>
               <div className="an-minor-chart" role="img" aria-label="Ortalama VPD grafiği, kPa">
                 <LineBlock data={data} dataKey="vpd" name="VPD (kPa)" stroke="#15803d" width={2} limit={VPD_RISK_LIMIT} animate={animate} />
               </div>

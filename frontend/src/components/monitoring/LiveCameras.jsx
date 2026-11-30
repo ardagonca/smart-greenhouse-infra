@@ -36,24 +36,21 @@ function Cam({ id, label, active }) {
       </div>
       <figcaption>
         <strong>{label}</strong>
-        <span>{err && src ? 'Bağlantı koptu, son görüntü gösteriliyor. ' : ''}{at ? `Son güncelleme ${at.toLocaleTimeString('tr-TR')}` : 'Henüz görüntü yok'}, 30 sn'de bir yenilenir</span>
+        <span>{err && src ? 'Bağlantı koptu, son görüntü gösteriliyor. ' : ''}{at ? `↻ ${at.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}` : 'Henüz görüntü yok'}</span>
         <span role="status" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>{err ? `${label} bağlantısı koptu` : ''}</span>
       </figcaption>
     </figure>
   );
 }
 
+// Tek kart: kameralar arasında 1/2 ile geçilir (görünmeyen kamera istek atmaz)
 export default function LiveCameras({ active = true }) {
+  const [i, setI] = useState(0);
   return (
-    <section className="mn-sec" aria-labelledby="mn-cams-h">
-      <div className="mn-sec-head">
-        <div>
-          <h3 id="mn-cams-h">Canlı sera kameraları</h3>
-          <p className="mn-sub">Kaynak: Verdify herkese açık kamera görüntüleri.</p>
-        </div>
-      </div>
-      <div className="mn-cams">
-        {CAMS.map(c => <Cam key={c.id} {...c} active={active} />)}
+    <section className="mn-camcard" aria-label="Canlı sera kamerası">
+      <Cam key={CAMS[i].id} {...CAMS[i]} active={active} />
+      <div className="mn-cam-switch" role="group" aria-label="Kamera seç">
+        {CAMS.map((c, j) => <button key={c.id} aria-pressed={i === j} onClick={() => setI(j)} aria-label={c.label}>{j + 1}</button>)}
       </div>
     </section>
   );

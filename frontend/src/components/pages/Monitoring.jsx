@@ -4,7 +4,7 @@ import { motion, AnimatePresence, animate, useReducedMotion } from 'motion/react
 import MonitoringCharts from '../monitoring/MonitoringCharts';
 import LiveCameras from '../monitoring/LiveCameras';
 import LeafCheck from '../monitoring/LeafCheck';
-import { Spark, RuntimeBar, VpdBullet } from '../monitoring/MonitoringViz';
+import { Spark, VpdBullet } from '../monitoring/MonitoringViz';
 import './Monitoring.css';
 
 const MARK = { ok: '✓', warn: '!', bad: '✕' };
@@ -47,7 +47,6 @@ function State({ level, children }) {
 }
 
 const ACT_LABEL = { RUNNING: 'Çalışıyor', IDLE: 'Boşta', STANDBY: 'Hazırda', UNKNOWN: 'Bilinmiyor (veri yok)', OPEN: 'Açık', CLOSED: 'Kapalı', ACTIVE: 'Etkin' };
-const CATS = [['all', 'Tümü'], ['heating', 'Isıtma'], ['lighting', 'Aydınlatma'], ['irrigation', 'Sulama'], ['ventilation', 'Havalandırma'], ['humidity', 'Nem']];
 function ActPill({ status }) {
   const on = status === 'RUNNING' || status === 'ACTIVE';
   const cls = on ? ' on' : status === 'OPEN' ? ' open' : !(status in ACT_LABEL) || status === 'UNKNOWN' ? ' unk' : '';
@@ -60,7 +59,7 @@ export default function Monitoring({ active = true }) {
   const [scadaData, setScadaData] = useState(null);
   const [lastOk, setLastOk] = useState(null); // son başarılı SCADA yanıtı
   const [down, setDown] = useState(false);
-  const [filterCategory, setFilterCategory] = useState('all');
+  const [showAllLogs, setShowAllLogs] = useState(false);
   const [kpi, setKpi] = useState([]); // yalnızca grafik çizgileri: saatlik seriler
   const [activeModalActuator, setActiveModalActuator] = useState(null);
   const dlgRef = useRef(null);
@@ -126,7 +125,6 @@ export default function Monitoring({ active = true }) {
   const dewMargin = liveTemp != null && dewC != null ? liveTemp - dewC : null; // büyük sayı ve marj aynı anlık kaynaktan
   const updatedText = down ? (lastOk ? `Bağlantı yok, son veri ${hhmm(lastOk)}` : 'Veri alınamadı') : lastOk ? hhmm(lastOk) : '--';
 
-  const filteredActuators = filterCategory === 'all' ? actuators : actuators.filter(a => a.category === filterCategory);
   const isOn = (s) => s === 'RUNNING' || s === 'ACTIVE' || s === 'OPEN';
   const runningCount = actuators.filter(a => isOn(a.status)).length;
 
@@ -153,121 +151,111 @@ export default function Monitoring({ active = true }) {
       <div className="mn-top">
         <div>
           <h2>Sera İzleme</h2>
-          <p className="mn-sub">Verdify serası canlı telemetrisi: anlık durum, ekipmanlar, bölgeler ve geçmiş.</p>
         </div>
         <button className={`mn-refresh${down ? ' off' : ''}`} onClick={() => { fetchScada(); fetchKpi(); }}>
           ↻ Yenile <span>{updatedText}</span>
         </button>
       </div>
 
-      <motion.section className="mn-strip" aria-label="Anlık durum" {...enter(0)}>
-        <div className={`mn-verdict ${verdict[0]}`} role="status">
-          <Swap k={verdict[0]} className="mn-verdict-mark"><span aria-hidden="true">{MARK[verdict[0]] || '…'}</span></Swap>
-          <div><strong>{verdict[1]}</strong><span className="d">{verdict[2]}</span><span className="d mn-rule">Eşikler yaklaşık kuraldır, sera için ayarlanabilir (yalnızca VPD 0,8 kPa alt sınırı modelden gelir).</span></div>
-        </div>
-        <div className="mn-readings">
-          <div className="mn-reading">
-            <h3>Ortalama VPD</h3>
+      <motion.div className="mn-bento" {...enter(0)}>
+        <div className="mn-main">
+        <section className="mn-tiles" aria-label="Anlık durum">
+          <div className={`mn-tile mn-tile-hero ${verdict[0]}`} role="status" title="Eşikler yaklaşık kuraldır, sera için ayarlanabilir (yalnızca VPD 0,8 kPa alt sınırı modelden gelir).">
+            <h3>Sera durumu</h3>
+            <Swap k={verdict[0]} className="mn-verdict-mark"><span aria-hidden="true">{MARK[verdict[0]] || '…'}</span></Swap>
+            <strong>{verdict[1]}</strong>
+            <span className="d">{verdict[2]}</span>
+          </div>
+          <div className="mn-tile">
+            <h3>VPD</h3>
             <div className="mn-val"><b><CountUp value={vpd} decimals={2} /></b><span>kPa</span></div>
-            <State level={vpdLevel}>{vpd == null ? 'Veri yok' : vpd < 0.8 ? 'Düşük, ortam nemli' : vpd <= 1.2 ? 'Hedef bandında (0,8–1,2)' : 'Yüksek, ortam kuru'}</State>
+            <State level={vpdLevel}>{vpd == null ? 'Veri yok' : vpd < 0.8 ? 'Düşük, ortam nemli' : vpd <= 1.2 ? 'Hedef bandında' : 'Yüksek, ortam kuru'}</State>
             <Spark data={kpi} k="vpd" color="#0369a1" gid="kpiVpd" />
           </div>
-          <div className="mn-reading">
-            <h3>Sıcaklık <small>(anlık, merkez)</small></h3>
+          <div className="mn-tile">
+            <h3>Sıcaklık</h3>
             <div className="mn-val"><b><CountUp value={liveTemp} decimals={1} /></b><span>°C</span></div>
-            <State level={tempLevel}>{tempDelta == null ? 'Veri yok' : `Hedef ${target} °C, fark ${tempDelta > 0 ? '+' : ''}${tempDelta.toFixed(1)}`}</State>
+            <State level={tempLevel}>{tempDelta == null ? 'Veri yok' : `Hedef ${target} °C (${tempDelta > 0 ? '+' : ''}${tempDelta.toFixed(1)})`}</State>
             <Spark data={kpi} k="temp" color="#0369a1" k2="target" color2="#94a3b8" gid="kpiTemp" />
           </div>
-          <div className="mn-reading">
-            <h3>Çiy noktası <small>(anlık)</small></h3>
+          <div className="mn-tile">
+            <h3>Nem</h3>
+            <div className="mn-val"><span className="pre">%</span><b><CountUp value={center?.humidity_pct ?? null} decimals={0} /></b></div>
+            <span className="mn-note">Merkez bölge, bağıl nem</span>
+          </div>
+          <div className="mn-tile">
+            <h3>Çiy noktası</h3>
             <div className="mn-val"><b><CountUp value={dewC} decimals={1} /></b><span>°C</span></div>
-            <State level={dewLevel}>{dewMargin == null ? 'Veri yok' : `Kondensasyon riski ${dewMargin < 2 ? 'yüksek' : dewMargin < 4 ? 'orta' : 'düşük'}, marj ${dewMargin.toFixed(1)} °C`}</State>
+            <State level={dewLevel}>{dewMargin == null ? 'Veri yok' : `Yoğuşma riski ${dewMargin < 2 ? 'yüksek' : dewMargin < 4 ? 'orta' : 'düşük'}`}</State>
             <Spark data={kpi} k="dew" color="#0369a1" k2="temp" color2="#94a3b8" gid="kpiDew" />
           </div>
-          <div className="mn-reading">
+          <div className="mn-tile">
             <h3>Güneş ışınımı</h3>
             <div className="mn-val"><b><CountUp value={facility.solar_irradiance_w_m2} decimals={0} /></b><span>W/m²</span></div>
-            <span className="mn-note">Dış ortam ölçümü, hedefi yok</span>
+            <span className="mn-note">Dış ortam</span>
             <Spark data={kpi} k="solar" color="#b45309" gid="kpiSolar" />
           </div>
+        </section>
+        <LeafCheck />
+        </div>
+
+        <div className="mn-side">
+          <LiveCameras active={active} />
+          <section className="mn-panel mn-dev" aria-labelledby="mn-act-h">
+            <div className="mn-dev-head">
+              <h3 id="mn-act-h">Ekipman</h3>
+              <span className="mn-sub">{actuators.length ? `${runningCount}/${actuators.length} çalışıyor · ` : ''}son 24 sa</span>
+            </div>
+            {!actuators.length && <p className="mn-empty">Ekipman verisi bekleniyor.</p>}
+            {actuators.map((act) => (
+              <button key={act.id} className="mn-dev-row" onClick={(e) => { openerRef.current = e.currentTarget; setActiveModalActuator(act); }}
+                aria-label={`${act.name}, ${ACT_LABEL[act.status] || 'durum bilinmiyor'}, ayrıntılar`}>
+                <i className={`mn-dot${isOn(act.status) ? ' on' : act.status in ACT_LABEL && act.status !== 'UNKNOWN' ? '' : ' unk'}`} aria-hidden="true" />
+                <span className="n">{act.name}</span>
+                <span className="h">{act.runtime_min == null ? '--' : `${(act.runtime_min / 60).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} sa`}</span>
+              </button>
+            ))}
+          </section>
+        </div>
+      </motion.div>
+
+      <motion.section className="mn-sec" aria-labelledby="mn-zone-h" {...enter(1)}>
+        <div className="mn-sec-head"><h3 id="mn-zone-h">Bölgesel iklim</h3></div>
+        {!zones.length && <p className="mn-empty">Bölge verisi bekleniyor.</p>}
+        <div className="mn-zones">
+          {zones.map((zone) => {
+            const v = zone.vpd_kpa;
+            const target = zone.vpd_target;
+            const diff = v != null && target != null ? v - target : null;
+            const lvl = diff == null ? null : Math.abs(diff) < 0.2 ? 'ok' : 'warn';
+            return (
+              <div className="mn-panel mn-zone" key={zone.id}>
+                <div className="mn-zone-head">
+                  <h4>{zone.name}</h4>
+                  <State level={lvl}>{lvl == null ? 'Veri yok' : lvl === 'ok' ? 'Hedefte' : `Sapma ${diff > 0 ? '+' : ''}${diff.toFixed(2).replace('.', ',')}`}</State>
+                </div>
+                <div className="mn-zone-vals">
+                  <span>Sıcaklık<b>{zone.temperature_c ?? '--'} °C</b></span>
+                  <span>Nem<b>%{zone.humidity_pct ?? '--'}</b></span>
+                  <span>VPD<b>{v ?? '--'} kPa</b></span>
+                </div>
+                <VpdBullet value={typeof v === 'number' ? v : null} target={target ?? null} />
+              </div>
+            );
+          })}
         </div>
       </motion.section>
-
-      <LiveCameras active={active} />
-      <LeafCheck />
-
-      <motion.div className="mn-two" {...enter(1)}>
-        <section className="mn-panel" aria-labelledby="mn-act-h">
-          <div className="mn-sec-head">
-            <div>
-              <h3 id="mn-act-h">Aktüatörler ve saha ekipmanı</h3>
-              <p className="mn-sub">{actuators.length ? `${actuators.length} ekipmandan ${runningCount} tanesi açık veya çalışıyor. ` : ''}Durum son arşiv saatine göre, süreler son 24 saat toplamıdır.</p>
-            </div>
-            <div className="mn-seg" role="group" aria-label="Kategori filtresi">
-              {CATS.map(([id, label]) => (
-                <button key={id} aria-pressed={filterCategory === id} onClick={() => setFilterCategory(id)}>{label}</button>
-              ))}
-            </div>
-          </div>
-          <div>
-            {!filteredActuators.length && <p className="mn-empty">{actuators.length ? 'Bu kategoride ekipman yok.' : 'Ekipman verisi bekleniyor.'}</p>}
-            {filteredActuators.map((act) => (
-              <div className="mn-act" key={act.id}>
-                <h4>{act.name}</h4>
-                <div className="mn-act-side">
-                  <ActPill status={act.status} />
-                  <button className="mn-link" onClick={(e) => { openerRef.current = e.currentTarget; setActiveModalActuator(act); }} aria-label={`${act.name} ayrıntıları`}>Ayrıntı</button>
-                </div>
-                <p>{act.description}</p>
-                <div className="mn-rt">Son 24 saat: {act.runtime_min == null ? '--' : `${act.runtime_min} dk (${(act.runtime_min / 60).toFixed(1)} sa)`}</div>
-                <RuntimeBar minutes={act.runtime_min} running={isOn(act.status)} />
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="mn-panel" aria-labelledby="mn-zone-h">
-          <div>
-            <h3 id="mn-zone-h">Bölgesel iklim</h3>
-            <p className="mn-sub">Bölge bazında sıcaklık, nem ve VPD, hedefle karşılaştırmalı.</p>
-          </div>
-          <div>
-            {!zones.length && <p className="mn-empty">Bölge verisi bekleniyor.</p>}
-            {zones.map((zone) => {
-              const v = zone.vpd_kpa;
-              const target = zone.vpd_target;
-              const diff = v != null && target != null ? v - target : null;
-              const lvl = diff == null ? null : Math.abs(diff) < 0.2 ? 'ok' : 'warn';
-              return (
-                <div className="mn-zone" key={zone.id}>
-                  <div className="mn-zone-head">
-                    <h4>{zone.name}</h4>
-                    <State level={lvl}>{lvl == null ? 'Veri yok' : lvl === 'ok' ? 'Hedefte' : 'Sapma var'}</State>
-                  </div>
-                  <div className="mn-zone-vals">
-                    <span>Sıcaklık<b>{zone.temperature_c ?? '--'} °C</b></span>
-                    <span>Bağıl nem<b>%{zone.humidity_pct ?? '--'}</b></span>
-                    <span>VPD<b>{v ?? '--'} kPa</b></span>
-                  </div>
-                  <VpdBullet value={typeof v === 'number' ? v : null} target={target ?? null} />
-                  <div className="mn-zone-foot">Hedef {target ?? '--'} kPa · sapma {diff == null ? '--' : `${diff > 0 ? '+' : ''}${diff.toFixed(2)}`} kPa</div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      </motion.div>
 
       <MonitoringCharts />
 
       <section className="mn-panel" aria-labelledby="mn-log-h">
         <div>
           <h3 id="mn-log-h">Saatlik çalışma kayıtları</h3>
-          <p className="mn-sub">Her satır bir saatte kaç dakika çalışıldığını gösterir, {allLogs.length} kayıt.</p>
+          <p className="mn-sub">{allLogs.length} kayıt</p>
         </div>
         {!allLogs.length && <p className="mn-empty">Henüz kayıt yok.</p>}
         <ul className="mn-log">
-          {allLogs.map((log, idx) => (
+          {(allLogs.length > 6 && !showAllLogs ? allLogs.slice(0, 6) : allLogs).map((log, idx) => (
             <li key={idx}>
               <span className="g" title="Bilgi" aria-label="Bilgi">•</span>
               <time>{log.time}</time>
@@ -276,6 +264,7 @@ export default function Monitoring({ active = true }) {
             </li>
           ))}
         </ul>
+        {allLogs.length > 6 && <button className="mn-link" onClick={() => setShowAllLogs((s) => !s)}>{showAllLogs ? 'Daha az göster' : `Tümünü göster (${allLogs.length})`}</button>}
       </section>
 
       <AnimatePresence>
