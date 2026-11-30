@@ -93,6 +93,15 @@ def api_ml_compare():
     except FileNotFoundError:
         return {"data": None}
 
+@app.get("/api/ml/alarm_curve")
+def api_ml_alarm_curve():
+    """alarm_curve.py'nin yazdığı olasılıksal alarm ödünleşim eğrisi; henüz çalıştırılmadıysa data=None."""
+    try:
+        with open(os.path.join(os.path.dirname(__file__), "ml", "alarm_curve.json"), encoding="utf-8") as f:
+            return {"data": json.load(f)}
+    except FileNotFoundError:
+        return {"data": None}
+
 @app.on_event("startup")
 async def startup_event():
     await init_db()

@@ -1,0 +1,417 @@
+{
+ "val": [
+  "2026-11-02 14:00:00+00:00",
+  "2026-11-16 14:00:00+00:00"
+ ],
+ "test": [
+  "2026-11-16 14:00:00+00:00",
+  "2026-11-30 14:00:00+00:00"
+ ],
+ "k_on": 2,
+ "p_off": "p_on / 2",
+ "sigma": {
+  "val": 0.129,
+  "test": 0.161
+ },
+ "rule": "val: yanlış alarm/hf <= mevcut kural, en yüksek early_ge1h",
+ "curve": [
+  {
+   "p_on": 0.1,
+   "val": {
+    "false_alarms_per_week": 1.615,
+    "caught": 0.741,
+    "median_lead_h": 1.0,
+    "early_ge1h": 0.444,
+    "events": 27,
+    "alarm_hours": 179,
+    "alarm_hit_rate": 0.832
+   },
+   "test": {
+    "false_alarms_per_week": 2.917,
+    "caught": 1.0,
+    "median_lead_h": 4.0,
+    "early_ge1h": 0.667,
+    "events": 9,
+    "alarm_hours": 111,
+    "alarm_hit_rate": 0.171
+   }
+  },
+  {
+   "p_on": 0.15,
+   "val": {
+    "false_alarms_per_week": 1.077,
+    "caught": 0.704,
+    "median_lead_h": 1.0,
+    "early_ge1h": 0.444,
+    "events": 27,
+    "alarm_hours": 169,
+    "alarm_hit_rate": 0.882
+   },
+   "test": {
+    "false_alarms_per_week": 2.333,
+    "caught": 1.0,
+    "median_lead_h": 4.0,
+    "early_ge1h": 0.667,
+    "events": 9,
+    "alarm_hours": 102,
+    "alarm_hit_rate": 0.186
+   }
+  },
+  {
+   "p_on": 0.2,
+   "val": {
+    "false_alarms_per_week": 0.538,
+    "caught": 0.704,
+    "median_lead_h": 1.0,
+    "early_ge1h": 0.444,
+    "events": 27,
+    "alarm_hours": 163,
+    "alarm_hit_rate": 0.902
+   },
+   "test": {
+    "false_alarms_per_week": 2.333,
+    "caught": 1.0,
+    "median_lead_h": 3.0,
+    "early_ge1h": 0.667,
+    "events": 9,
+    "alarm_hours": 97,
+    "alarm_hit_rate": 0.196
+   }
+  },
+  {
+   "p_on": 0.25,
+   "val": {
+    "false_alarms_per_week": 0.538,
+    "caught": 0.704,
+    "median_lead_h": 1.0,
+    "early_ge1h": 0.444,
+    "events": 27,
+    "alarm_hours": 155,
+    "alarm_hit_rate": 0.923
+   },
+   "test": {
+    "false_alarms_per_week": 2.333,
+    "caught": 1.0,
+    "median_lead_h": 3.0,
+    "early_ge1h": 0.667,
+    "events": 9,
+    "alarm_hours": 94,
+    "alarm_hit_rate": 0.202
+   }
+  },
+  {
+   "p_on": 0.3,
+   "val": {
+    "false_alarms_per_week": 0.538,
+    "caught": 0.704,
+    "median_lead_h": 1.0,
+    "early_ge1h": 0.444,
+    "events": 27,
+    "alarm_hours": 152,
+    "alarm_hit_rate": 0.928
+   },
+   "test": {
+    "false_alarms_per_week": 2.333,
+    "caught": 1.0,
+    "median_lead_h": 3.0,
+    "early_ge1h": 0.667,
+    "events": 9,
+    "alarm_hours": 89,
+    "alarm_hit_rate": 0.213
+   }
+  },
+  {
+   "p_on": 0.35,
+   "val": {
+    "false_alarms_per_week": 0.538,
+    "caught": 0.704,
+    "median_lead_h": 1.0,
+    "early_ge1h": 0.444,
+    "events": 27,
+    "alarm_hours": 149,
+    "alarm_hit_rate": 0.926
+   },
+   "test": {
+    "false_alarms_per_week": 2.333,
+    "caught": 1.0,
+    "median_lead_h": 3.0,
+    "early_ge1h": 0.667,
+    "events": 9,
+    "alarm_hours": 87,
+    "alarm_hit_rate": 0.218
+   }
+  },
+  {
+   "p_on": 0.4,
+   "val": {
+    "false_alarms_per_week": 0.0,
+    "caught": 0.704,
+    "median_lead_h": 1.0,
+    "early_ge1h": 0.444,
+    "events": 27,
+    "alarm_hours": 147,
+    "alarm_hit_rate": 0.939
+   },
+   "test": {
+    "false_alarms_per_week": 2.333,
+    "caught": 1.0,
+    "median_lead_h": 2.0,
+    "early_ge1h": 0.667,
+    "events": 9,
+    "alarm_hours": 85,
+    "alarm_hit_rate": 0.224
+   }
+  },
+  {
+   "p_on": 0.45,
+   "val": {
+    "false_alarms_per_week": 0.0,
+    "caught": 0.704,
+    "median_lead_h": 1.0,
+    "early_ge1h": 0.444,
+    "events": 27,
+    "alarm_hours": 146,
+    "alarm_hit_rate": 0.938
+   },
+   "test": {
+    "false_alarms_per_week": 2.333,
+    "caught": 1.0,
+    "median_lead_h": 2.0,
+    "early_ge1h": 0.667,
+    "events": 9,
+    "alarm_hours": 82,
+    "alarm_hit_rate": 0.232
+   }
+  },
+  {
+   "p_on": 0.5,
+   "val": {
+    "false_alarms_per_week": 0.0,
+    "caught": 0.704,
+    "median_lead_h": 1.0,
+    "early_ge1h": 0.444,
+    "events": 27,
+    "alarm_hours": 143,
+    "alarm_hit_rate": 0.951
+   },
+   "test": {
+    "false_alarms_per_week": 2.333,
+    "caught": 1.0,
+    "median_lead_h": 2.0,
+    "early_ge1h": 0.667,
+    "events": 9,
+    "alarm_hours": 81,
+    "alarm_hit_rate": 0.235
+   }
+  },
+  {
+   "p_on": 0.55,
+   "val": {
+    "false_alarms_per_week": 0.0,
+    "caught": 0.704,
+    "median_lead_h": 1.0,
+    "early_ge1h": 0.444,
+    "events": 27,
+    "alarm_hours": 141,
+    "alarm_hit_rate": 0.957
+   },
+   "test": {
+    "false_alarms_per_week": 2.333,
+    "caught": 1.0,
+    "median_lead_h": 1.0,
+    "early_ge1h": 0.667,
+    "events": 9,
+    "alarm_hours": 80,
+    "alarm_hit_rate": 0.237
+   }
+  },
+  {
+   "p_on": 0.6,
+   "val": {
+    "false_alarms_per_week": 0.0,
+    "caught": 0.704,
+    "median_lead_h": 1.0,
+    "early_ge1h": 0.444,
+    "events": 27,
+    "alarm_hours": 138,
+    "alarm_hit_rate": 0.957
+   },
+   "test": {
+    "false_alarms_per_week": 2.333,
+    "caught": 1.0,
+    "median_lead_h": 1.0,
+    "early_ge1h": 0.667,
+    "events": 9,
+    "alarm_hours": 79,
+    "alarm_hit_rate": 0.241
+   }
+  },
+  {
+   "p_on": 0.65,
+   "val": {
+    "false_alarms_per_week": 0.0,
+    "caught": 0.704,
+    "median_lead_h": 1.0,
+    "early_ge1h": 0.444,
+    "events": 27,
+    "alarm_hours": 137,
+    "alarm_hit_rate": 0.956
+   },
+   "test": {
+    "false_alarms_per_week": 1.75,
+    "caught": 0.889,
+    "median_lead_h": 1.5,
+    "early_ge1h": 0.667,
+    "events": 9,
+    "alarm_hours": 74,
+    "alarm_hit_rate": 0.257
+   }
+  },
+  {
+   "p_on": 0.7,
+   "val": {
+    "false_alarms_per_week": 0.0,
+    "caught": 0.704,
+    "median_lead_h": 1.0,
+    "early_ge1h": 0.444,
+    "events": 27,
+    "alarm_hours": 137,
+    "alarm_hit_rate": 0.956
+   },
+   "test": {
+    "false_alarms_per_week": 1.75,
+    "caught": 0.889,
+    "median_lead_h": 1.5,
+    "early_ge1h": 0.667,
+    "events": 9,
+    "alarm_hours": 70,
+    "alarm_hit_rate": 0.271
+   }
+  },
+  {
+   "p_on": 0.75,
+   "val": {
+    "false_alarms_per_week": 0.0,
+    "caught": 0.704,
+    "median_lead_h": 1.0,
+    "early_ge1h": 0.444,
+    "events": 27,
+    "alarm_hours": 130,
+    "alarm_hit_rate": 0.985
+   },
+   "test": {
+    "false_alarms_per_week": 1.75,
+    "caught": 0.889,
+    "median_lead_h": 1.5,
+    "early_ge1h": 0.556,
+    "events": 9,
+    "alarm_hours": 69,
+    "alarm_hit_rate": 0.261
+   }
+  },
+  {
+   "p_on": 0.8,
+   "val": {
+    "false_alarms_per_week": 0.0,
+    "caught": 0.704,
+    "median_lead_h": 1.0,
+    "early_ge1h": 0.37,
+    "events": 27,
+    "alarm_hours": 125,
+    "alarm_hit_rate": 0.984
+   },
+   "test": {
+    "false_alarms_per_week": 1.75,
+    "caught": 0.889,
+    "median_lead_h": 0.5,
+    "early_ge1h": 0.444,
+    "events": 9,
+    "alarm_hours": 63,
+    "alarm_hit_rate": 0.238
+   }
+  },
+  {
+   "p_on": 0.85,
+   "val": {
+    "false_alarms_per_week": 0.0,
+    "caught": 0.704,
+    "median_lead_h": 0.0,
+    "early_ge1h": 0.259,
+    "events": 27,
+    "alarm_hours": 115,
+    "alarm_hit_rate": 0.991
+   },
+   "test": {
+    "false_alarms_per_week": 1.75,
+    "caught": 0.444,
+    "median_lead_h": 2.5,
+    "early_ge1h": 0.333,
+    "events": 9,
+    "alarm_hours": 45,
+    "alarm_hit_rate": 0.133
+   }
+  },
+  {
+   "p_on": 0.9,
+   "val": {
+    "false_alarms_per_week": 0.0,
+    "caught": 0.667,
+    "median_lead_h": -0.5,
+    "early_ge1h": 0.0,
+    "events": 27,
+    "alarm_hours": 89,
+    "alarm_hit_rate": 0.989
+   },
+   "test": {
+    "false_alarms_per_week": 0.0,
+    "caught": 0.0,
+    "median_lead_h": null,
+    "early_ge1h": 0.0,
+    "events": 9,
+    "alarm_hours": 0,
+    "alarm_hit_rate": null
+   }
+  }
+ ],
+ "current": {
+  "val": {
+   "false_alarms_per_week": 0.0,
+   "caught": 0.704,
+   "median_lead_h": 1.0,
+   "early_ge1h": 0.444,
+   "events": 27,
+   "alarm_hours": 145,
+   "alarm_hit_rate": 0.945
+  },
+  "test": {
+   "false_alarms_per_week": 2.333,
+   "caught": 1.0,
+   "median_lead_h": 2.0,
+   "early_ge1h": 0.667,
+   "events": 9,
+   "alarm_hours": 81,
+   "alarm_hit_rate": 0.235
+  }
+ },
+ "selected": {
+  "p_on": 0.75,
+  "val": {
+   "false_alarms_per_week": 0.0,
+   "caught": 0.704,
+   "median_lead_h": 1.0,
+   "early_ge1h": 0.444,
+   "events": 27,
+   "alarm_hours": 130,
+   "alarm_hit_rate": 0.985
+  },
+  "test": {
+   "false_alarms_per_week": 1.75,
+   "caught": 0.889,
+   "median_lead_h": 1.5,
+   "early_ge1h": 0.556,
+   "events": 9,
+   "alarm_hours": 69,
+   "alarm_hit_rate": 0.261
+  }
+ }
+}
