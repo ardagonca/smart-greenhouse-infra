@@ -1,5 +1,7 @@
 # Akıllı Sera: Hastalık Riski için Erken Uyarı ve Teşhis Sistemi
 
+[![tests](https://github.com/ardagonca/smart-greenhouse-infra/actions/workflows/tests.yml/badge.svg)](https://github.com/ardagonca/smart-greenhouse-infra/actions/workflows/tests.yml)
+
 Örtü altı marul yetiştiriciliğinde yüksek nem kaynaklı hastalık riskini **belirtiler ortaya çıkmadan** öngörmeyi ve yaprak fotoğrafındaki bulguyla birleştirmeyi amaçlayan bir prototip (TÜBİTAK 1002-A önerisinin yazılım altyapısı).
 
 Kabin ve sensör düğümleri kurulana kadar sistem, ABD Colorado'daki gerçek bir seranın ([Verdify](https://lab.verdify.ai)) kamuya açık saatlik verisiyle çalışır.

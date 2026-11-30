@@ -100,23 +100,25 @@ async def api_alarm_ack(alarm_id: int):
 async def api_ml_predict_date(date: str):
     return await _forecast(date)
 
-@app.get("/api/ml/compare")
-def api_ml_compare():
-    """eval_models.py'nin yazdığı model karşılaştırması (zaman bazlı değerlendirme); henüz çalıştırılmadıysa data=None."""
+def _ml_json(name):
+    """app/ml altındaki değerlendirme çıktısı; betiği henüz çalıştırılmadıysa data=None."""
     try:
-        with open(os.path.join(os.path.dirname(__file__), "ml", "eval_results.json"), encoding="utf-8") as f:
+        with open(os.path.join(os.path.dirname(__file__), "ml", name), encoding="utf-8") as f:
             return {"data": json.load(f)}
     except FileNotFoundError:
         return {"data": None}
 
+@app.get("/api/ml/compare")
+def api_ml_compare():  # eval_models.py: zaman bazlı model karşılaştırması
+    return _ml_json("eval_results.json")
+
 @app.get("/api/ml/alarm_curve")
-def api_ml_alarm_curve():
-    """alarm_curve.py'nin yazdığı olasılıksal alarm ödünleşim eğrisi; henüz çalıştırılmadıysa data=None."""
-    try:
-        with open(os.path.join(os.path.dirname(__file__), "ml", "alarm_curve.json"), encoding="utf-8") as f:
-            return {"data": json.load(f)}
-    except FileNotFoundError:
-        return {"data": None}
+def api_ml_alarm_curve():  # alarm_curve.py: olasılıksal alarm ödünleşim eğrisi
+    return _ml_json("alarm_curve.json")
+
+@app.get("/api/demo/replay")
+def api_demo_replay():  # simulate.py --demo: gerçek geçmiş olayın saat saat tekrarı
+    return _ml_json("demo_replay.json")
 
 @app.on_event("startup")
 async def startup_event():
