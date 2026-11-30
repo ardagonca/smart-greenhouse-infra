@@ -129,8 +129,35 @@ def _load_model():
         with open(os.path.join(_ML_DIR, "lettuce_eval.json"), encoding="utf-8") as f:
             ev = json.load(f)
         _model["classes"], _model["f1"], _model["crop"] = ev["classes"], ev["macro_f1"], ev["crop_ratio"]
+        try:
+            with open(os.path.join(_ML_DIR, "lettuce_calibration.json"), encoding="utf-8") as f:
+                _model["T"] = float(json.load(f)["T"])  # sıcaklık ölçekleme; dosya yoksa T=1 (değişiklik yok)
+        except FileNotFoundError:
+            _model["T"] = 1.0
         _model["sess"] = ort.InferenceSession(os.path.join(_ML_DIR, "lettuce_model.onnx"), providers=["CPUExecutionProvider"])
     return _model
+
+
+def _softmax(logits, T):
+    p = np.exp((logits - logits.max(-1, keepdims=True)) / T)
+    return p / p.sum(-1, keepdims=True)
+
+
+# 7x7 (yama 56, adım 28) CPU'da ~9 sn; 4x4 ayrık karolar ~3 sn, istek süresi için bunu seçtik
+OCC_PATCH, OCC_STRIDE = 56, 56
+
+
+def occlusion_grid(sess, x, T, cls):
+    """x: (3,224,224) işlenmiş girdi. Gri (0 = ortalama renk) yama kaydırılır; kapatılınca üst sınıf olasılığının
+    düşüşü n×n ızgara olarak 0..1'e ölçeklenir. n² girdi tek ONNX çağrısında (dinamik batch)."""
+    n = (224 - OCC_PATCH) // OCC_STRIDE + 1
+    xs = np.repeat(x[None], n * n, axis=0)
+    for k in range(n * n):
+        i, j = divmod(k, n)
+        xs[k, :, i * OCC_STRIDE:i * OCC_STRIDE + OCC_PATCH, j * OCC_STRIDE:j * OCC_STRIDE + OCC_PATCH] = 0
+    base = _softmax(sess.run(None, {"x": x[None]})[0][0], T)[cls]
+    drop = np.clip(base - _softmax(sess.run(None, {"x": xs})[0], T)[:, cls], 0, None).reshape(n, n)
+    return (drop / drop.max() if drop.max() > 0 else drop).round(3).tolist()
 
 
 def _color_rule(img):
@@ -183,9 +210,9 @@ def diagnose_leaf_image(image_bytes: bytes):
         img = img.crop((mx, my, w - mx, h - my))  # eğitimdeki merkez kırpmayla aynı
         x = np.asarray(img.resize((224, 224)), dtype=np.float32) / 255.0
         x = ((x - [0.485, 0.456, 0.406]) / [0.229, 0.224, 0.225]).astype(np.float32)
-        logits = m["sess"].run(None, {"x": x.transpose(2, 0, 1)[None]})[0][0]
-        p = np.exp(logits - logits.max())
-        p /= p.sum()
+        x = x.transpose(2, 0, 1)
+        logits = m["sess"].run(None, {"x": x[None]})[0][0]
+        p = _softmax(logits, m["T"])
         idx = np.argsort(p)[::-1][:3]
         top3 = [{"class": m["classes"][i], "label": LETTUCE[m["classes"][i]][0], "prob": round(float(p[i]), 4)} for i in idx]
         conf = float(p[idx[0]])
@@ -220,6 +247,7 @@ def diagnose_leaf_image(image_bytes: bytes):
             "lesion_ratio": lesion_ratio(img),
             "source": "onnx",
             "moist_prob": round(moist, 4),
+            "occlusion": {"grid": occlusion_grid(m["sess"], x, m["T"], int(idx[0])), "crop": m["crop"]},
         }
     except Exception as e:
         return {
@@ -236,4 +264,7 @@ if __name__ == "__main__":
     assert alarm_priority(True, leaf, t + timedelta(hours=25)) == "normal"  # bayat yaprak sonucu
     assert alarm_priority(True, {"time": t, "moist_prob": 0.3}, t) == "normal"
     assert alarm_priority(True, {"time": None, "moist_prob": None}, t) == "normal"
+    g = np.array(occlusion_grid(type("S", (), {"run": lambda self, _, f: [f["x"].mean((1, 2, 3))[:, None] * 5 * np.eye(2)[0]]})(), np.ones((3, 224, 224), np.float32), 1.0, 0))
+    assert g.shape == (4, 4) and g.max() == 1 and g.min() >= 0  # sahte oturum: yama alanı kadar toplam düşer
+    assert abs(_softmax(np.array([1.0, 2.0, 3.0]), 2.0).sum() - 1) < 1e-9
     print("OK")

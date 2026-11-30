@@ -1,0 +1,17 @@
+{
+ "T": 1.01,
+ "n": 309,
+ "bins": 10,
+ "conf_min": 0.7,
+ "cv": "5-kat rastgele (grup bilgisi OOF dosyasında yok; gruplar zaten tekil temsilci)",
+ "ece_before": 0.0586,
+ "ece_after": 0.0649,
+ "acc_conf_before": 0.873,
+ "acc_conf_after": 0.8689,
+ "answered_before": 0.7896,
+ "answered_after": 0.7896,
+ "unsure_before": 0.2104,
+ "unsure_after": 0.2104,
+ "macro_f1": 0.6115,
+ "macro_f1_after": 0.6115
+}
