@@ -93,6 +93,15 @@ def api_ml_compare():
     except FileNotFoundError:
         return {"data": None}
 
+@app.get("/api/demo/replay")
+def api_demo_replay():
+    """simulate.py --demo'nun yazdığı gerçek geçmiş olay (saat saat tahmin/alarm); yoksa data=None."""
+    try:
+        with open(os.path.join(os.path.dirname(__file__), "ml", "demo_replay.json"), encoding="utf-8") as f:
+            return {"data": json.load(f)}
+    except FileNotFoundError:
+        return {"data": None}
+
 @app.on_event("startup")
 async def startup_event():
     await init_db()

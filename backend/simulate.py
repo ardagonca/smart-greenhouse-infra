@@ -14,7 +14,26 @@ from datetime import timedelta
 import numpy as np
 
 
-def simulate(leaf_path, days=7):
+def pick_episode(vpd, thr, lead=12, tail=6, maxlen=72):
+    """En uzun kesintisiz gerçek düşük-VPD (< thr) olayını bulur -> (pencere başı, pencere sonu); eşitlikte en yenisi.
+    Eğitim verisi kalsın diye yalnız serinin ikinci yarısındaki olaylara bakılır. Belirlenimci: rastgelelik yok."""
+    low = (vpd < thr).values
+    best, i = None, len(vpd) // 2
+    while i < len(low):
+        if low[i]:
+            j = i
+            while j + 1 < len(low) and low[j + 1]:
+                j += 1
+            if best is None or j - i >= best[1] - best[0]:
+                best = (i, j)
+            i = j
+        i += 1
+    h = timedelta(hours=1)
+    t0 = vpd.index[best[0]] - lead * h
+    return t0, min(vpd.index[best[1]] + tail * h, t0 + maxlen * h)
+
+
+def simulate(leaf_path, days=7, window=None):
     from app import vision
     from app.ml.forecast import FEATS, GAP, HOR, OFF, THR, WIN, _gbm, alarm_series, load, make, tab
 
@@ -22,7 +41,7 @@ def simulate(leaf_path, days=7):
     X, y, idx, _ = make(df)
     times = df.index[idx]
     start = times[-1] - timedelta(days=days)
-    te = np.where(times > start)[0]
+    te = np.where(times > start)[0] if window is None else np.where((times >= window[0]) & (times <= window[1]))[0]
     tr = np.arange(0, te[0] - GAP)
     m = _gbm().fit(tab(X[tr], times[tr]), y[tr])
     pred = m.predict(tab(X[te], times[te]))
@@ -101,14 +120,39 @@ def plot(s, path):
     fig.savefig(path)
 
 
+def _selftest():
+    import pandas as pd
+    v = pd.Series(1.2, index=pd.date_range("2026-01-01", periods=100, freq="h"))
+    v.iloc[10:30] = 0.5  # ilk yarıda: yok sayılır
+    v.iloc[60:63] = 0.5
+    v.iloc[70:75] = 0.5  # en uzun
+    v.iloc[80:85] = 0.5  # eşit uzunluk, daha yeni -> seçilir
+    t0, t1 = pick_episode(v, 0.8)
+    assert t0 == v.index[80] - timedelta(hours=12) and t1 == v.index[84] + timedelta(hours=6), (t0, t1)
+
+
 if __name__ == "__main__":
+    _selftest()
     ap = argparse.ArgumentParser()
     ap.add_argument("--leaf", help="alarm açılınca yüklenecek yaprak fotoğrafı")
+    ap.add_argument("--demo", action="store_true", help="demo_replay.json yaz: en uzun gerçek düşük-VPD olayının etrafı")
     ap.add_argument("--plot", help="sim.json'dan sim.png çiz")
     a = ap.parse_args()
     if a.plot:
         with open(a.plot, encoding="utf-8") as f:
             plot(json.load(f), os.path.splitext(a.plot)[0] + ".png")
+    elif a.demo:
+        from math import erf, sqrt
+        from app.ml.forecast import THR, _get, load
+        w = pick_episode(load()["vpd"], THR)
+        s = simulate(None, window=w)
+        out = {k: s[k] for k in ("threshold", "train_until")}
+        sg = _get()["sigma"]  # canlı modelin olasılık ölçeği (predict() ile aynı formül)
+        out["rows"] = [{**{k: r[k] for k in ("time", "vpd", "pred_6h", "actual_6h", "alarm", "priority")},
+                        "risk_probability": round(0.5 * (1 + erf((THR - r["pred_6h"]) / (sg * sqrt(2)))), 3)} for r in s["rows"]]
+        with open(os.path.join("app", "ml", "demo_replay.json"), "w", encoding="utf-8") as f:
+            json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+        report(s)
     else:
         s = simulate(a.leaf)
         with open("sim.json", "w", encoding="utf-8") as f:
