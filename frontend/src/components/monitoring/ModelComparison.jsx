@@ -21,10 +21,10 @@ function AlarmCurve() {
   const xm = Math.max(1, ...pts.map((p) => p.false_alarms_per_week), a.current.test.false_alarms_per_week);
   const X = (v) => 40 + (v / xm) * 250;
   const Y = (v) => 130 - v * 110;
-  const mark = (m, fill, label) => (
+  const mark = (m, fill, label, dy = 4) => (
     <g>
       <circle cx={X(m.false_alarms_per_week)} cy={Y(m.early_ge1h)} r="5" fill={fill} />
-      <text x={X(m.false_alarms_per_week) + 8} y={Y(m.early_ge1h) + 4} fontSize="11" fill="currentColor">{label}</text>
+      <text x={X(m.false_alarms_per_week) + 8} y={Y(m.early_ge1h) + dy} fontSize="11" fill="currentColor">{label}</text>
     </g>
   );
   return (
@@ -39,9 +39,13 @@ function AlarmCurve() {
         <line x1="40" y1="20" x2="40" y2="130" stroke="currentColor" opacity=".4" />
         <polyline fill="none" stroke="#94a3b8" strokeWidth="1.5" points={pts.map((p) => `${X(p.false_alarms_per_week)},${Y(p.early_ge1h)}`).join(' ')} />
         {mark(a.selected.test, '#16a34a', `seçilen p_on=${a.selected.p_on}`)}
-        {mark(a.current.test, '#dc2626', 'mevcut kural')}
+        {mark(a.current.test, '#dc2626', 'mevcut kural', -8)}
+        <text x="40" y="142" fontSize="9" textAnchor="middle" fill="currentColor">0</text>
+        <text x="290" y="142" fontSize="9" textAnchor="middle" fill="currentColor">{xm.toFixed(1)}</text>
+        <text x="36" y="133" fontSize="9" textAnchor="end" fill="currentColor">%0</text>
+        <text x="36" y="23" fontSize="9" textAnchor="end" fill="currentColor">%100</text>
         <text x="165" y="153" fontSize="10" textAnchor="middle" fill="currentColor">yanlış alarm / hafta</text>
-        <text x="10" y="75" fontSize="10" fill="currentColor" transform="rotate(-90 10 75)" textAnchor="middle">≥1 sa erken uyarı payı</text>
+        <text x="12" y="75" fontSize="10" fill="currentColor" transform="rotate(-90 12 75)" textAnchor="middle">≥1 sa erken uyarı payı</text>
       </svg>
       <p className="cmp-note">
         Test: seçilen {a.selected.test.false_alarms_per_week} yanlış alarm/hf, erken uyarı %{Math.round(a.selected.test.early_ge1h * 100)}, yakalama %{Math.round(a.selected.test.caught * 100)};
