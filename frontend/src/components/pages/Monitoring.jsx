@@ -53,6 +53,8 @@ function ActPill({ status }) {
   const mark = on ? '●' : cls === ' unk' ? '?' : '○';
   return <Swap k={status} className={`mn-pill${cls}`}><span aria-hidden="true">{mark}</span> {ACT_LABEL[status] || 'Bilinmiyor (veri yok)'}</Swap>;
 }
+// Türkçe ondalık, sabit hane: tüm kartlarda aynı sayı biçimi
+const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v.toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d }) : '--');
 const hhmm = (d) => d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
 
 export default function Monitoring({ active = true }) {
@@ -182,6 +184,7 @@ export default function Monitoring({ active = true }) {
             <h3>Nem</h3>
             <div className="mn-val"><span className="pre">%</span><b><CountUp value={center?.humidity_pct ?? null} decimals={0} /></b></div>
             <span className="mn-note">Merkez bölge, bağıl nem</span>
+            {typeof center?.humidity_pct === 'number' && <div className="mn-bar" title={`%${num(center.humidity_pct, 0)} / %100`}><i style={{ width: `${Math.min(100, center.humidity_pct)}%` }} /></div>}
           </div>
           <div className="mn-tile">
             <h3>Çiy noktası</h3>
@@ -202,9 +205,9 @@ export default function Monitoring({ active = true }) {
         <div className="mn-side">
           <LiveCameras active={active} />
           <section className="mn-panel mn-dev" aria-labelledby="mn-act-h">
-            <div className="mn-dev-head">
+            <div className="mn-card-head">
               <h3 id="mn-act-h">Ekipman</h3>
-              <span className="mn-sub">{actuators.length ? `${runningCount}/${actuators.length} çalışıyor · ` : ''}son 24 sa</span>
+              <span className="mn-meta">{actuators.length ? `${runningCount}/${actuators.length} çalışıyor · ` : ''}son 24 sa</span>
             </div>
             {!actuators.length && <p className="mn-empty">Ekipman verisi bekleniyor.</p>}
             {actuators.map((act) => (
@@ -220,7 +223,7 @@ export default function Monitoring({ active = true }) {
       </motion.div>
 
       <motion.section className="mn-sec" aria-labelledby="mn-zone-h" {...enter(1)}>
-        <div className="mn-sec-head"><h3 id="mn-zone-h">Bölgesel iklim</h3></div>
+        <div className="mn-sec-head"><h3 id="mn-zone-h">Bölgesel iklim</h3><span className="mn-meta">VPD hedef bandı 0,8–1,2 kPa</span></div>
         {!zones.length && <p className="mn-empty">Bölge verisi bekleniyor.</p>}
         <div className="mn-zones">
           {zones.map((zone) => {
@@ -235,9 +238,9 @@ export default function Monitoring({ active = true }) {
                   <State level={lvl}>{lvl == null ? 'Veri yok' : lvl === 'ok' ? 'Hedefte' : `Sapma ${diff > 0 ? '+' : ''}${diff.toFixed(2).replace('.', ',')}`}</State>
                 </div>
                 <div className="mn-zone-vals">
-                  <span>Sıcaklık<b>{zone.temperature_c ?? '--'} °C</b></span>
-                  <span>Nem<b>%{zone.humidity_pct ?? '--'}</b></span>
-                  <span>VPD<b>{v ?? '--'} kPa</b></span>
+                  <span>Sıcaklık<b>{num(zone.temperature_c, 1)} °C</b></span>
+                  <span>Nem<b>%{num(zone.humidity_pct, 0)}</b></span>
+                  <span>VPD<b>{num(v, 2)} kPa</b></span>
                 </div>
                 <VpdBullet value={typeof v === 'number' ? v : null} target={target ?? null} />
               </div>
@@ -249,17 +252,15 @@ export default function Monitoring({ active = true }) {
       <MonitoringCharts />
 
       <section className="mn-panel" aria-labelledby="mn-log-h">
-        <div>
-          <h3 id="mn-log-h">Saatlik çalışma kayıtları</h3>
-          <p className="mn-sub">{allLogs.length} kayıt</p>
+        <div className="mn-card-head">
+          <h3 id="mn-log-h">Çalışma kayıtları</h3>
+          <span className="mn-meta">son {allLogs.length} kayıt</span>
         </div>
         {!allLogs.length && <p className="mn-empty">Henüz kayıt yok.</p>}
         <ul className="mn-log">
           {(allLogs.length > 6 && !showAllLogs ? allLogs.slice(0, 6) : allLogs).map((log, idx) => (
             <li key={idx}>
-              <span className="g" title="Bilgi" aria-label="Bilgi">•</span>
-              <time>{log.time}</time>
-              <span className="t">{log.type}</span>
+              <time>{(t => `${t.slice(8, 10)}.${t.slice(5, 7)} · ${t.slice(11, 16)}`)(String(log.time))}</time>
               <span className="m">{log.message}</span>
             </li>
           ))}
@@ -277,7 +278,7 @@ export default function Monitoring({ active = true }) {
               <h3 id="mn-dlg-h">{activeModalActuator.name}</h3>
               <button className="mn-x" onClick={() => setActiveModalActuator(null)} aria-label="Kapat" autoFocus>✕</button>
             </header>
-            <p className="mn-sub">{activeModalActuator.description}</p>
+            <p className="mn-meta">{activeModalActuator.description}</p>
             <dl className="mn-dl">
               <dt>Mevcut durum</dt><dd><ActPill status={activeModalActuator.status} /></dd>
               <dt>Son 24 saat çalışma</dt><dd>{activeModalActuator.runtime_min ?? '--'} dk</dd>

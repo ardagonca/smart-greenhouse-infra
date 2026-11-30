@@ -30,7 +30,14 @@
 /* Bölüm başlıkları */
 .mn-sec { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .mn-sec-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
-.mn-sec-head h3 { font-size: 1.2rem; font-weight: 700; }
+.mn-sec-head h3 { font-size: 1.15rem; font-weight: 700; }
+/* Tek kart başlığı kalıbı: başlık solda, gri meta sağda (Ekipman, Yaprak, Kayıtlar, Bölgeler, grafik kartları aynı ölçü) */
+.mn-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.mn-card-head h3, .mn-zone-head h4 { margin: 0; font-size: 1rem; font-weight: 700; color: var(--ink); }
+.mn-meta { margin: 0; font-size: 0.8rem; color: var(--text-muted); }
+.mn-sec-head .mn-meta { align-self: flex-end; }
+.mn-bar { margin-top: auto; height: 8px; border-radius: 999px; background: #f1f5f9; overflow: hidden; }
+.mn-bar i { display: block; height: 100%; background: #0369a1; border-radius: 999px; }
 
 /* Kameralar */
 .mn-cam figure { margin: 0; }
@@ -44,7 +51,7 @@
 .mn-cam figcaption strong { color: var(--ink); font-weight: 600; }
 
 /* Aktüatörler + bölgeler */
-.mn-panel { background: #fff; border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: 24px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.mn-panel { background: #fff; border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 
 .mn-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: #f1f5f9; color: var(--text-soft); white-space: nowrap; }
 .mn-pill.on { background: var(--ok-bg); color: var(--ok); }
@@ -54,20 +61,16 @@
 .mn-zone { padding: 14px 0; border-top: 1px solid var(--line); }
 .mn-zone:first-of-type { border-top: 0; padding-top: 0; }
 .mn-zone-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.mn-zone-head h4 { margin: 0; font-size: 0.95rem; font-weight: 600; color: var(--ink); }
 .mn-zone-vals { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 8px; font-size: 0.8rem; color: var(--text-muted); }
 .mn-zone-vals b { display: block; font-size: 1.15rem; color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
 .mn-empty { font-size: 0.88rem; color: var(--text-muted); padding: 8px 0; }
 
 /* Olay günlüğü */
-.mn-log { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto; }
-.mn-log li { display: grid; grid-template-columns: 20px 84px minmax(110px, 170px) minmax(0, 1fr); gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 0.84rem; align-items: baseline; }
+.mn-log { list-style: none; margin: 0; padding: 0; }
+.mn-log li { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 0.85rem; align-items: baseline; }
 .mn-log li:first-child { border-top: 0; }
 .mn-log time { color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.mn-log .t { color: var(--text-muted); font-weight: 600; overflow-wrap: anywhere; }
 .mn-log .m { color: var(--text-main); overflow-wrap: anywhere; }
-.mn-log .g { font-weight: 800; text-align: center; color: var(--text-muted); }
-.mn-log .g.ok { color: var(--ok); } .mn-log .g.bad { color: var(--bad); }
 
 /* Ayrıntı penceresi */
 .mn-modal { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); display: grid; place-items: center; z-index: 9999; padding: 20px; }
@@ -81,7 +84,7 @@
 /* Izgara düzeni: solda durum kutucukları, sağda kamera + ekipman */
 .mn-bento { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 20px; align-items: start; }
 .mn-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.mn-tile { background: #fff; border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; min-height: 180px; min-width: 0; }
+.mn-tile { background: #fff; border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: 20px; display: flex; flex-direction: column; gap: 8px; min-height: 180px; min-width: 0; }
 .mn-tile h3 { font-size: 0.85rem; font-weight: 600; color: var(--text-muted); }
 .mn-tile .mv-spark { margin-top: auto; }
 .mn-val .pre { font-size: 1.4rem; color: var(--text-muted); font-weight: 600; }
@@ -99,7 +102,7 @@
 .mn-cam-switch { position: absolute; top: 10px; right: 10px; display: flex; gap: 4px; }
 .mn-cam-switch button { min-width: 36px; min-height: 36px; border: 0; border-radius: 10px; background: rgba(15, 23, 42, 0.6); color: #fff; font-weight: 700; }
 .mn-cam-switch button[aria-pressed="true"] { background: #fff; color: var(--ink); }
-.mn-dev { gap: 8px; padding: 20px; }
+.mn-dev { gap: 8px; }
 .mn-dev-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 4px; }
 .mn-dev-head .mn-sub { margin: 0; }
 .mn-dev-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 12px; background: #f8fafc; text-align: left; color: var(--ink); }
@@ -110,7 +113,7 @@
 .mn-dot.on { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-bg); }
 .mn-dot.unk { background: transparent; border: 1.5px dashed #94a3b8; }
 .mn-zones { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
-.mn-zones .mn-zone { padding: 18px 20px; gap: 8px; border-top: 0; }
+.mn-zones .mn-zone { padding: 20px; gap: 10px; border-top: 0; }
 
 @media (max-width: 1100px) {
   .mn-bento { grid-template-columns: 1fr; }
@@ -120,8 +123,6 @@
   .mn { gap: 24px; }
   .mn-tiles { grid-template-columns: 1fr; }
   .mn-val b { font-size: 2.2rem; }
-  .mn-log li { grid-template-columns: 20px 1fr; }
-  .mn-log .t, .mn-log .m { grid-column: 2; }
   .mn-panel { padding: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { .mn *, .mn *::before { animation: none !important; transition: none !important; } }

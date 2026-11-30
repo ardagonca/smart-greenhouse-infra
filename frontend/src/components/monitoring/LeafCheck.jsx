@@ -32,14 +32,19 @@ export default function LeafCheck() {
 
   return (
     <section className="lc" aria-labelledby="lc-h">
-      <h3 id="lc-h">Marul Yaprağı Hastalık Kontrolü</h3>
-      <p className="lc-note">Mildiyö · diğer mantar · bakteriyel · viral</p>
+      <div className="mn-card-head">
+        <h3 id="lc-h">Yaprak kontrolü</h3>
+        <span className="mn-meta">mildiyö · mantar · bakteriyel · viral</span>
+      </div>
       <div className="lc-row">
-        <label>Yaprak görüntüsü: <input type="file" accept="image/*" onChange={pick} disabled={busy} /></label>
+        <label className={`lc-drop${busy ? ' busy' : ''}`}>
+          <input type="file" accept="image/*" onChange={pick} disabled={busy} />
+          <b>{busy ? 'Analiz ediliyor…' : prev ? 'Başka fotoğraf seç' : 'Marul yaprağı fotoğrafı seç'}</b>
+          <span>JPG veya PNG, en çok 5 MB</span>
+        </label>
         {prev && <img className="lc-prev" src={prev} alt="Seçilen yaprak önizlemesi" />}
       </div>
       <div className="lc-out" aria-live="polite">
-        {busy && <p>Analiz ediliyor…</p>}
         {err && <p className="lc-err">{err}</p>}
         {r && (
           <>
