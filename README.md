@@ -136,7 +136,7 @@ Aynı fotoğrafın kopyaları (döndürme, kırpma, gürültü) tek grupta tutul
 
 ## Sınırlılıklar
 
-- **Mevsimsel kayma:** Kasım simülasyonunda (son 7 gün) alarm her gece açıldı; alarmlı saatlerin yalnız %16'sında sonraki 6 saat gerçekten eşiğin altındaydı. Gece ısıtması VPD'yi eşiğin hemen üstünde tuttuğu için yaz-sonbahar verisiyle eğitilen model kışın fazla alarm üretir.
+- **Mevsimsel kayma:** Kasım simülasyonlarında alarm neredeyse her gece açıldı; alarmlı saatlerin yalnız %16'sında (19–26 Kasım) ve %25'inde (23–30 Kasım) sonraki 6 saat gerçekten eşiğin altındaydı. Gece ısıtması VPD'yi eşiğin hemen üstünde tuttuğu için yaz-sonbahar verisiyle eğitilen model kışın fazla alarm üretir.
 - **Erken uyarı süresi kısa:** Ölçülen VPD'nin eşiğin altına indiği 155 olayda histerezisli alarmın medyan erkenliği 0 saattir; olayların %37'sinde en az 1 saat önce uyarır. Histerezis yanlış alarmı azaltırken erkenliği de azaltır.
 - **Görüntü verisi az ve karışık kaynaklı:** Bakteriyel (16 grup) ve diğer mantar (27 grup) sınıfları zayıftır (F1 0,49 ve 0,16). Sağlıklı ve hastalıklı fotoğraflar farklı kaynaklardan geldiği için model kısmen çekim tarzını öğrenmiş olabilir. Solgunluk ve besin eksikliği eğitimde yoktur.
 - **Verdify serasında enfeksiyon koşulu hiç oluşmadı:** Nisan–Kasım 2026 arasındaki 223 günde saatlik ortalama nem hiç %90'a ulaşmadı (en yüksek %86,5; günlük en yüksek değerin medyanı %75,2), dolayısıyla mildiyö kuralı hiçbir gün tetiklenmedi. İklimi sıkı kontrol edilen bu serada 0,8 kPa VPD alarmı enfeksiyon koşulundan önce gelen bir ara uyarıdır. Kuralın gerçek tetiklenme davranışı ancak kabin verisiyle (ve tercihen yaprak ıslaklığı sensörüyle) ölçülebilir. Saatlik ortalama, kısa süreli nem tepelerini de düzleştirir.
