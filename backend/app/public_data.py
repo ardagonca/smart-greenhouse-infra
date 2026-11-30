@@ -161,9 +161,12 @@ def zones_24h():
     if temps.empty:
         return [], []
     band = panel(40).get("A", {})
-    low = _ser(band, "Reconstructed Track Low").resample("h").mean().tz_convert(TZ) if "Reconstructed Track Low" in band else pd.Series(dtype=float)
-    high = _ser(band, "Reconstructed Track High").resample("h").mean().tz_convert(TZ) if "Reconstructed Track High" in band else pd.Series(dtype=float)
-    tgt = _ser(band, "Reconstructed Target").resample("h").mean().tz_convert(TZ) if "Reconstructed Target" in band else pd.Series(dtype=float)
+    def series(*names):  # Verdify seri adlarını değiştirebiliyor (ör. "Reconstructed Track Low" -> "Band Low"): ilk bulunan ad
+        k = next((n for n in names if n in band), None)
+        return _ser(band, k).resample("h").mean().tz_convert(TZ) if k else pd.Series(dtype=float)
+    low = series("Band Low", "Reconstructed Track Low")
+    high = series("Band High", "Reconstructed Track High")
+    tgt = series("Reconstructed Target", "Target")
     r1 = lambda x: None if x is None or pd.isna(x) else round(x, 1)
     c = lambda x: r1(_f_to_c(x))
     zrows, krows = [], []
