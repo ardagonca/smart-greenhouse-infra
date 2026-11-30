@@ -39,6 +39,7 @@ export default function LeafCheck() {
       <div className="lc-row">
         <label className={`lc-drop${busy ? ' busy' : ''}`}>
           <input type="file" accept="image/*" onChange={pick} disabled={busy} />
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5" /><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" /></svg>
           <b>{busy ? 'Analiz ediliyor…' : prev ? 'Başka fotoğraf seç' : 'Marul yaprağı fotoğrafı seç'}</b>
           <span>JPG veya PNG, en çok 5 MB</span>
         </label>

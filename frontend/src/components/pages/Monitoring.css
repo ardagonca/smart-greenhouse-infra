@@ -82,7 +82,7 @@
 .mn-dl dt { color: var(--text-muted); } .mn-dl dd { margin: 0; font-weight: 600; color: var(--ink); }
 
 /* Izgara düzeni: solda durum kutucukları, sağda kamera + ekipman */
-.mn-bento { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 20px; align-items: start; }
+.mn-bento { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 20px; align-items: stretch; } /* iki sütun eşit boy: arada boşluk kalmaz */
 .mn-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .mn-tile { background: #fff; border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: 20px; display: flex; flex-direction: column; gap: 8px; min-height: 180px; min-width: 0; }
 .mn-tile h3 { font-size: 0.85rem; font-weight: 600; color: var(--text-muted); }
@@ -95,6 +95,8 @@
 .mn-tile-hero .d { font-size: 0.8rem; }
 .mn-tile-hero .mn-verdict-mark { background: rgba(255, 255, 255, 0.2) !important; color: #fff !important; }
 .mn-main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.mn-main > .lc { flex: 1; } /* sol sütunun kalanını yaprak kartı doldurur */
+.mn-side > .mn-dev { flex: 1; } /* sol uzarsa ekipman kartı uzar */
 .mn-val .pre { margin-right: -4px; }
 .mn-side { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .mn-camcard { position: relative; }
