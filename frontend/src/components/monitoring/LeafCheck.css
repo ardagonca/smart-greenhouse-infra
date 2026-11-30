@@ -14,3 +14,8 @@
 .lc-bar i { display: block; height: 100%; background: var(--accent-blue); }
 .lc-top b { text-align: right; font-variant-numeric: tabular-nums; }
 .lc-warn { margin: 14px 0 0; color: var(--text-soft); font-size: 0.78rem; }
+
+.lc-occ { margin: 8px 0; }
+.lc-occ-box { position: relative; display: inline-block; max-width: 100%; }
+.lc-occ-box img { display: block; max-width: 100%; max-height: 260px; border-radius: 8px; }
+.lc-occ-grid { position: absolute; display: grid; pointer-events: none; }

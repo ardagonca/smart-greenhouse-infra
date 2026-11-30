@@ -59,6 +59,17 @@ export default function LeafCheck() {
                 ))}
               </ul>
             )}
+            {r.occlusion && prev && (
+              <figure className="lc-occ">
+                <div className="lc-occ-box">
+                  <img src={prev} alt="" />
+                  <div className="lc-occ-grid" style={{ inset: `${((1 - r.occlusion.crop) / 2) * 100}%`, gridTemplateColumns: `repeat(${r.occlusion.grid.length}, 1fr)` }}>
+                    {r.occlusion.grid.flat().map((v, i) => <i key={i} style={{ background: `rgba(239,68,68,${(v * 0.6).toFixed(2)})` }} />)}
+                  </div>
+                </div>
+                <figcaption className="lc-note">Kırmızı bölgeler kapatıldığında modelin güveni en çok düşen yerler</figcaption>
+              </figure>
+            )}
             <p>{r.recommendation}</p>
             {r.note && <p className="lc-note">{r.note}</p>}
             {r.macro_f1 && <p className="lc-note">Model makro-F1: {r.macro_f1.value.toFixed(2).replace('.', ',')} (%95 GA {r.macro_f1.ci.map((v) => v.toFixed(2).replace('.', ',')).join('–')}, 5 katlı çapraz doğrulama)</p>}
