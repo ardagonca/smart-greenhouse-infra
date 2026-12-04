@@ -1,0 +1,80 @@
+/* Overview kartları: büyük sayılar, yumuşak yüzeyler, sıcak gösterge kartı */
+.ov-card { display: flex; flex-direction: column; gap: 16px; border-radius: 24px; padding: 20px; box-shadow: 0 6px 24px #0f172a0d; }
+.ov-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.ov-head h3 { font-size: 1rem; font-weight: 600; color: #0f172a; }
+.ov-sub { margin-top: 3px; font-size: .78rem; color: var(--text-muted); }
+.ov-icon { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 50%; color: #475569; font-size: .9rem; }
+.ov-live { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #f1f5f9; color: #64748b; font-size: .72rem; font-weight: 500; white-space: nowrap; }
+.ov-live::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #94a3b8; }
+.ov-live.on { background: #ecfdf3; color: #047857; }
+.ov-live.on::before { background: #10b981; box-shadow: 0 0 0 3px #10b98133; }
+
+/* Anlık koşullar: koyu + açık sayı kutuları */
+.ov-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ov-kpi { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 18px; background: #f4f6f8; min-width: 0; }
+.ov-kpi > span { font-size: .78rem; color: #64748b; }
+.ov-kpi b { font-size: 1.85rem; font-weight: 500; letter-spacing: -.04em; line-height: 1; color: #0f172a; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ov-kpi small { margin-left: 4px; font-size: .85rem; font-weight: 400; letter-spacing: 0; color: #64748b; }
+.ov-kpi.dark { background: linear-gradient(160deg, #2a2f36, #14171b); }
+.ov-kpi.dark > span, .ov-kpi.dark small { color: #c3c9d1; }
+.ov-kpi.dark b { color: #fff; }
+.ov-note { display: flex; align-items: center; gap: 6px; font-size: .75rem; color: var(--text-muted); }
+
+/* Günlük iklim: baloncuk grafiği */
+.ov-big { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.ov-big b { font-size: 2.4rem; font-weight: 500; letter-spacing: -.05em; line-height: 1; color: #0f172a; font-variant-numeric: tabular-nums; }
+.ov-big small { font-size: .9rem; color: #64748b; }
+.ov-delta { margin-left: auto; font-size: .78rem; color: #64748b; white-space: nowrap; }
+.ov-bubbles { height: 170px; margin: 0 -6px; }
+.ov-empty { display: grid; place-items: center; height: 170px; color: var(--text-muted); font-size: .85rem; text-align: center; }
+.ov-tip { background: #fff; border-radius: 10px; padding: 8px 10px; box-shadow: 0 6px 20px #0f172a1f; font-size: .78rem; color: #334155; }
+.ov-tip b { display: block; color: #0f172a; margin-bottom: 2px; }
+
+/* VPD gösterge kartı */
+.ov-gauge-card { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 6px; padding: 18px; border-radius: 24px; color: #fff;
+  background: linear-gradient(180deg, #fde2c2 0%, #fcb978 34%, #f99a4c 64%, #f47b2f 100%); box-shadow: 0 10px 30px #f7863a33; }
+.ov-gauge-card .ov-head h3 { color: #7c2d12; } .ov-gauge-card .ov-date { color: #9a3412; }
+.ov-date { font-size: .75rem; }
+.ov-gauge { position: relative; width: 100%; max-width: 280px; margin: 0 auto; }
+.ov-gauge svg { display: block; width: 100%; height: auto; }
+.ov-gauge-val { position: absolute; left: 0; right: 0; top: 46%; text-align: center; }
+.ov-gauge-val b { font-size: 2.9rem; font-weight: 300; letter-spacing: -.05em; line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 2px 12px #c2410c40; }
+.ov-gauge-val small { margin-left: 4px; font-size: .9rem; }
+.ov-gauge-val span { display: block; margin-top: 6px; font-size: .8rem; font-weight: 500; }
+.ov-hist { display: flex; align-items: flex-end; gap: 3px; height: 44px; padding: 0 4px; }
+.ov-hist i { flex: 1; min-width: 2px; border-radius: 2px 2px 0 0; background: #ffffffd9; }
+.ov-hist i.off { background: #ffffff73; }
+.ov-pills { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+.ov-pill { display: flex; flex-direction: column; gap: 4px; padding: 9px 10px; border-radius: 14px; background: #ffffffe6; color: #0f172a; min-width: 0; }
+.ov-pill span, .ov-pill small { font-size: .68rem; color: #64748b; white-space: nowrap; }
+.ov-pill b { font-size: .95rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Sistem sağlığı: dikey çubuklar */
+.ov-attn { font-size: 1rem; color: #0f172a; }
+.ov-attn b { font-size: 2.2rem; font-weight: 500; letter-spacing: -.04em; margin-right: 8px; }
+.ov-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ov-bar { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.ov-track { position: relative; width: 100%; height: 150px; border-radius: 14px; overflow: hidden;
+  background: repeating-linear-gradient(135deg, #eef1f4 0 6px, #f8fafc 6px 12px); }
+.ov-fill { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 14px; transition: height .8s ease-out; }
+.ov-fill.low { background: linear-gradient(180deg, #d9ecff, #8ec5ff); }
+.ov-fill.mid { background: linear-gradient(180deg, #fff3b0, #f5c518); }
+.ov-fill.high { background: linear-gradient(180deg, #ffc9a8, #f97316); }
+.ov-badge { position: absolute; left: 50%; transform: translate(-50%, -50%); display: grid; place-items: center; min-width: 40px; height: 40px; padding: 0 6px; border-radius: 999px; background: #fff; box-shadow: 0 2px 10px #0f172a1a; font-size: .75rem; font-weight: 600; color: #0f172a; font-variant-numeric: tabular-nums; }
+.ov-bar > span { font-size: .75rem; color: #475569; text-align: center; }
+.ov-msg { padding: 12px 14px; border-radius: 14px; font-size: .8rem; line-height: 1.5; }
+.ov-msg strong { display: block; font-size: .88rem; }
+.ov-msg.low { background: #ecfdf3; color: #166534; }
+.ov-msg.moderate { background: #fffbeb; color: #92400e; }
+.ov-msg.high { background: #fef2f2; color: #991b1b; }
+.ov-msg.none { background: #f8fafc; color: #64748b; border: 1px dashed #cbd5e1; }
+.ov-hist-list { display: flex; flex-direction: column; gap: 6px; }
+.ov-hist-list > span { font-size: .75rem; font-weight: 600; color: #475569; }
+.ov-hist-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid #f1f5f9; font-size: .75rem; color: #475569; }
+.ov-ack { background: #f1f5f9; border: 0; border-radius: 999px; padding: 4px 10px; font-size: .7rem; cursor: pointer; color: #334155; }
+.ov-ack:hover { background: #e2e8f0; }
+
+/* Tarih çubuğu */
+.ov-datebar { display: flex; justify-content: space-between; align-items: center; padding: 6px 6px 6px 16px !important; border-radius: 999px !important; margin-bottom: 24px; position: relative; }
+.ov-datebtn { border: 0; background: #f1f5f9; border-radius: 999px; padding: 8px 14px; font: inherit; font-size: .82rem; color: #334155; cursor: pointer; }
+.ov-datebtn:hover { background: #e2e8f0; }

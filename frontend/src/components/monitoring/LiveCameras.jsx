@@ -48,10 +48,13 @@ export default function LiveCameras({ active = true }) {
   const [i, setI] = useState(0);
   return (
     <section className="mn-camcard" aria-label="Canlı sera kamerası">
-      <Cam key={CAMS[i].id} {...CAMS[i]} active={active} />
+      <div className="mn-cam-head">
+      <h3>Sera kamerası</h3>
       <div className="mn-cam-switch" role="group" aria-label="Kamera seç">
-        {CAMS.map((c, j) => <button key={c.id} aria-pressed={i === j} onClick={() => setI(j)} aria-label={c.label}>{j + 1}</button>)}
+        {CAMS.map((c, j) => <button key={c.id} aria-pressed={i === j} onClick={() => setI(j)}>{c.label}</button>)}
       </div>
+      </div>
+      <Cam key={CAMS[i].id} {...CAMS[i]} active={active} />
     </section>
   );
 }

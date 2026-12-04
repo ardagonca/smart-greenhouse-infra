@@ -6,12 +6,13 @@ import { ResponsiveContainer, ComposedChart, Area, Line, YAxis } from 'recharts'
 // Monitoring kartları için küçük görsel öğeler (yazı yerine grafik)
 
 // Mini trend: area (ana seri) + isteğe bağlı kesikli hedef/ikinci çizgi
-export function Spark({ data, k, color, k2, color2, gid }) {
+export function Spark({ data, k, color, k2, color2, gid, active = true }) {
+  if (!active) return null;
   if (!data?.some(d => d[k] != null)) return <div className="mv-spark mv-empty">veri yok</div>;
   return (
-    <div className="mv-spark">
+    <div className="mv-spark" role="img" aria-label={`${({ vpd: 'VPD', temp: 'Sıcaklık', dew: 'Çiy noktası', solar: 'Güneş ışınımı' })[k] || 'Ölçüm'} eğilimi`}>
       <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={data} margin={{ top: 4, right: 2, bottom: 2, left: 2 }}>
+        <ComposedChart data={data} accessibilityLayer={false} margin={{ top: 4, right: 2, bottom: 2, left: 2 }}>
           <defs>
             <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
               <stop offset="5%" stopColor={color} stopOpacity={0.14} />

@@ -1,5 +1,5 @@
-import { API, denverToday } from '../../api';
-import React, { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { API, sharedJson } from '../../api';
+import React, { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
 import GreenhouseModel from './GreenhouseModel';
@@ -81,31 +81,72 @@ function Sun() {
   const ref = useRef();
   useLayoutEffect(() => {
     const c = ref.current.shadow.camera;
-    Object.assign(c, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 50 });
+    Object.assign(c, { left: -38, right: 38, top: 38, bottom: -38, near: 1, far: 110 }); // ada 54×46 m + türbinler
     c.updateProjectionMatrix();
   }, []);
   return (
     <directionalLight
-      ref={ref} position={[-7, 12, -3]} color="#fff0d8" intensity={3} castShadow
-      shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.03} shadow-radius={4} shadow-blurSamples={16}
+      ref={ref} position={[-8, 14, -4]} color="#ffe8c4" intensity={3.9} castShadow
+      shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.03} shadow-radius={2} shadow-blurSamples={16}
     />
   );
 }
 
-export default function ThreeDModel() {
-  const [isRotating, setIsRotating] = useState(true);
-  // Gerçek veri: Grafana `energy` tablosundaki en son şebeke gücü (W, negatif = şebekeye verilen)
-  const [powerW, setPowerW] = useState(null);
+// memo: WebSocket her sensör verisinde Overview yeniden çizilir; 3D sahne bundan etkilenmesin
+export default React.memo(ThreeDModel);
+// Sistem sağlığı kartıyla aynı kurallar: yüksek/orta risk, mildiyö koşulu, yüksek öncelikli yaprak bulgusu, ilk öneri.
+function modelAlerts(r, alarms) {
+  // açık alarmlar (kapanmamış): onaylanmamışsa kırmızı, görüldüyse turuncu
+  const out = alarms.filter((a) => !a.closed_at).map((a) => ({
+    key: `alarm${a.id}`, tone: a.acknowledged_at ? "mid" : "high",
+    title: `Açık alarm${a.priority === "high" ? " · yüksek öncelik" : ""}`,
+    sub: [a.min_pred_vpd != null && `VPD tahmini ${a.min_pred_vpd.toFixed(2).replace(".", ",")} kPa`, `${new Date(a.opened_at).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })} itibarıyla`, a.acknowledged_at && "görüldü"].filter(Boolean).join(" · "),
+  }));
+  if (!r || r.risk_probability == null) return out;
+  const pct = `%${Math.round(r.risk_probability * 100)}`;
+  if (r.is_high_risk) out.push({ key: "risk", tone: "high", title: "Yüksek hastalık riski", sub: `${pct} · müdahale gerekli` });
+  else if (r.risk_probability >= 0.3) out.push({ key: "risk", tone: "mid", title: "Orta hastalık riski", sub: pct });
+  if (r.infection?.favorable) out.push({ key: "inf", tone: "high", title: "Mildiyö koşulu", sub: `${r.infection.morning_wet_h} sa yüksek nem` });
+  if (r.is_high_risk && r.priority === "high") out.push({ key: "leaf", tone: "high", title: "Yaprak bulgusu", sub: "Neme bağlı belirti" });
+  if (r.is_high_risk && r.advice?.length) out.push({ key: "adv", tone: "mid", title: "Öneri", sub: String(r.advice[0]).split(":")[0] });
+  return out;
+}
+
+function ThreeDModel({ active = true, aiRisk, live = true }) {
+  // açık alarmlar anlık durumdur: yalnız bugün görünümünde gösterilir (Alerts kartıyla aynı istek, birleştirilir)
+  const [alarms, setAlarms] = useState([]);
   useEffect(() => {
-    const load = () => fetch(`${API}/api/energy/day?date=${denverToday()}`)
-      .then(r => r.json()).then(j => setPowerW(j.data?.current_power_w ?? null)).catch(() => setPowerW(null));
+    if (!live) { setAlarms([]); return; }
+    const load = () => sharedJson(`${API}/api/alarms?limit=5`, 5000).then((d) => Array.isArray(d) && setAlarms(d)).catch(() => {});
     load();
     const id = setInterval(load, 60000);
     return () => clearInterval(id);
+  }, [live]);
+  const alerts = useMemo(() => modelAlerts(aiRisk, alarms), [aiRisk, alarms]);
+  const [isRotating, setIsRotating] = useState(false); // açılışta sabit referans açısı; oynat düğmesiyle döner
+  // Verdify API: sera adı, aktif ürün, bugünkü enerji. Olmayan alan '--' gösterilir (sabit/uydurma değer yok)
+  const [info, setInfo] = useState(null);
+  useEffect(() => {
+    const load = () => fetch(`${API}/api/greenhouse/info`)
+      .then(r => r.json()).then(j => setInfo(j.data ?? null)).catch(() => {});
+    load();
+    const id = setInterval(load, 300000);
+    return () => clearInterval(id);
   }, []);
+  const crop = info?.crop;
+  const kwh = info?.energy?.modeled_kwh;
+  const part = info?.energy?.measured_partial_kwh;
+  const n1 = (v) => v.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
+  const STAGE = { vegetative: 'Vejetatif', seedling: 'Fide', flowering: 'Çiçeklenme', fruiting: 'Meyve', harvest: 'Hasat', germination: 'Çimlenme' };
+  const field = (label, value) => (
+    <div>
+      <div style={{color: 'var(--text-muted)'}}>{label}</div>
+      <div style={{fontWeight: '600', color: 'var(--text-main)'}}>{value || '--'}</div>
+    </div>
+  );
 
   return (
-    <div className="center-col" style={{position: 'relative', height: '100%', display: 'flex', flexDirection: 'column', background: 'radial-gradient(ellipse at 50% 30%, #f1f6fc 0%, #d5e3f1 55%, #b3c7dc 100%)', overflow: 'hidden', borderRadius: '20px'}}>
+    <div className="center-col" style={{position: 'relative', height: '100%', display: 'flex', flexDirection: 'column', background: 'radial-gradient(ellipse at 50% 30%, #f3f4f0 0%, #dfe2da 55%, #c6cbc0 100%)', overflow: 'hidden', borderRadius: '20px'}}>
       
       {/* Play/Pause Button */}
       <button 
@@ -129,64 +170,58 @@ export default function ThreeDModel() {
         <ErrorBoundary>
           <Canvas 
             shadows="variance"
-            orthographic
-            camera={{ position: [12, 8, 11], zoom: 44, near: -60, far: 120 }}
+            frameloop={active ? (isRotating ? 'always' : 'demand') : 'never'} // sekme gizliyse hiç, dönme durunca yalnız sürükleyince çizilir (türbinler de durur)
+            dpr={[1, 1.25]} // sabit: değişen çözünürlük her harekette efekt hedeflerini yeniden ayırıp takılma yapıyordu
+            camera={{ position: [-44, 72, 112], fov: 28, near: 1, far: 500 }} // önden-soldan ~32° yukarıdan hafif perspektif (referans diorama açısı)
             gl={{ powerPreference: 'default', antialias: true, alpha: true, failIfMajorPerformanceCaveat: false }}
             onCreated={({ gl }) => {
-              gl.toneMappingExposure = 0.95;
+              gl.toneMappingExposure = 1.02;
+              gl.shadowMap.autoUpdate = false; // sahne sabit, yalnız kamera döner: gölge haritasını GreenhouseModel bir kez çizdirir
               gl.domElement.addEventListener('webglcontextlost', (e) => {
                 e.preventDefault();
               }, false);
             }}
           >
             
-            <hemisphereLight args={["#bcd6ff", "#5f6b45", 0.38]} />
+            <hemisphereLight args={["#c4dcff", "#4d5c33", 0.3]} />
             <Sun />
-            <directionalLight position={[-4, 5, 10]} color="#a8c8ff" intensity={0.5} />
-            <directionalLight position={[9, 6, 8]} color="#ffe2c4" intensity={1.1} />
+            <directionalLight position={[-4, 5, 10]} color="#a8c8ff" intensity={0.35} />
+            <directionalLight position={[9, 6, 8]} color="#ffe2c4" intensity={0.7} />
 
             <OrbitControls
               makeDefault
               enablePan={false}
-              target={[0, 1.4, 0]}
-              minZoom={24}
-              maxZoom={90}
+              target={[0, 1, 0]}
+              minDistance={35}
+              maxDistance={220}
               maxPolarAngle={Math.PI / 2.1}
               autoRotate={isRotating}
               autoRotateSpeed={1.2}
             />
 
             <Suspense fallback={<Loader />}>
-              <GreenhouseModel />
+              <GreenhouseModel alerts={alerts} />
             </Suspense>
           </Canvas>
         </ErrorBoundary>
       </div>
       
-      <div className="overlay-info" style={{zIndex: 1, pointerEvents: 'none', position: 'absolute', bottom: 0, width: '100%', background: 'linear-gradient(to top, #b3c7dc, transparent)'}}>
+      <div className="overlay-info" style={{zIndex: 1, pointerEvents: 'none', position: 'absolute', bottom: 0, width: '100%', background: 'linear-gradient(to top, #c6cbc0, transparent)'}}>
         <div>
-          <h2>Greenhouse A1</h2>
-          <p style={{color: 'var(--text-muted)', fontSize: '0.9rem'}}>Plant Zone</p>
+          <h2>{info?.name || 'Sera'}</h2>
+          <p style={{color: 'var(--text-muted)', fontSize: '0.9rem'}}>{crop?.zone ? `Bölge: ${crop.zone[0].toUpperCase()}${crop.zone.slice(1)}` : 'Verdify'}</p>
 
-          <div style={{display: 'flex', gap: '24px', marginTop: '16px', fontSize: '0.85rem'}}>
-            <div>
-              <div style={{color: 'var(--text-muted)'}}>Sector ID</div>
-              <div style={{fontWeight: '600', color: 'var(--text-main)'}}>GH-A1</div>
-            </div>
-            <div>
-              <div style={{color: 'var(--text-muted)'}}>Crop</div>
-              <div style={{fontWeight: '600', color: 'var(--text-main)'}}>Marul (Lactuca sativa)</div>
-            </div>
-            <div>
-              <div style={{color: 'var(--text-muted)'}}>Planting Date</div>
-              <div style={{fontWeight: '600', color: 'var(--text-main)'}}>Mar 15, 2025</div>
-            </div>
+          <div style={{display: 'flex', gap: '24px', marginTop: '16px', fontSize: '0.85rem', flexWrap: 'wrap'}}>
+            {field('Ürün', crop && [crop.name, crop.variety].filter(Boolean).join(' · '))}
+            {field('Ekim tarihi', crop?.planted_date && new Date(crop.planted_date).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', year: 'numeric' }))}
+            {field('Evre', crop?.stage && (STAGE[crop.stage] || crop.stage))}
           </div>
         </div>
 
         <div style={{textAlign: 'right'}}>
-          <div style={{fontSize: '2rem', fontWeight: '700'}}>{powerW == null ? '--' : (Math.abs(powerW) / 1000).toFixed(2)} <span style={{fontSize: '1rem', color: 'var(--text-muted)'}}>kW</span></div>
-          <div style={{color: 'var(--text-muted)', fontSize: '0.85rem'}}>{powerW == null ? 'Net grid power' : powerW < 0 ? 'Exporting to grid' : 'Importing from grid'}</div>
+          <div style={{fontSize: '2rem', fontWeight: '700'}}>{kwh == null ? '--' : n1(kwh)} <span style={{fontSize: '1rem', color: 'var(--text-muted)'}}>kWh</span></div>
+          <div style={{color: 'var(--text-muted)', fontSize: '0.85rem'}}>Bugünkü enerji (model)</div>
+          {part != null && <div style={{color: 'var(--text-muted)', fontSize: '0.75rem', marginTop: 2}}>Sayaç ölçümü {n1(part)} kWh · kısmi</div>}
         </div>
       </div>
     </div>

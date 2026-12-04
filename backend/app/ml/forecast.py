@@ -20,6 +20,7 @@ K_ON, OFF = 2, 0.9  # alarm: K_ON ardışık saat tahmin<THR ile açılır, tahm
 FEATS = ["temp", "hum", "vpd"]  # dış hava Verdify açık verisinde yok; "yalnız iç" model (değerlendirmede dış havadan çok az geride)
 PATH = os.path.join(os.path.dirname(__file__), "forecast_gbm.joblib")
 _bundle = None
+_eng = None
 
 
 def _prep(df):
@@ -29,18 +30,26 @@ def _prep(df):
     return df[FEATS].interpolate(limit=3)  # en fazla 3 saatlik boşluk doldurulur
 
 
+def _engine():
+    # Tek engine: her istekte yeni TLS bağlantısı saniyeler sürüyor ve kapatılmayan bağlantılar pooler sınırını dolduruyordu
+    global _eng
+    if _eng is None:
+        from sqlalchemy import create_engine
+        url = (os.getenv("SUPABASE_DB_URL") or os.getenv("DB_URL", "")).replace("postgres://", "postgresql://", 1)
+        _eng = create_engine(url, pool_size=1, max_overflow=1, pool_pre_ping=True, pool_recycle=1800)
+    return _eng
+
+
 def load(until=None):
     """Supabase sensor_metrics, saatlik ortalama (arşiv çakışmalarından aynı saate ait kopya satırlar var, AVG ile teke iner).
     until (YYYY-MM-DD): o günün sonuna kadar son 72 saat."""
-    from sqlalchemy import create_engine
-    url = (os.getenv("SUPABASE_DB_URL") or os.getenv("DB_URL", "")).replace("postgres://", "postgresql://", 1)
     where = ""
     if until:
         e = (pd.Timestamp(until, tz="America/Denver") + pd.Timedelta(days=1)).tz_convert("UTC")  # seranın yerel gün sonu
         where = f"AND time >= '{(e - pd.Timedelta(hours=72)).isoformat()}' AND time < '{e.isoformat()}'"
     df = pd.read_sql("SELECT date_trunc('hour', time) AS t, AVG(temperature) AS temp_f, AVG(humidity) AS hum, AVG(vpd) AS vpd "
                      f"FROM sensor_metrics WHERE sensor_id='GH_VERDIFY' AND temperature IS NOT NULL AND vpd IS NOT NULL {where} GROUP BY 1 ORDER BY 1",
-                     create_engine(url))
+                     _engine())
     return _prep(df)
 
 

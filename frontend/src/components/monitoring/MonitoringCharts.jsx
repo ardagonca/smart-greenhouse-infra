@@ -9,31 +9,31 @@ import { Reveal } from '../../motionKit';
 import './MonitoringCharts.css';
 
 // Gerçek veri: Grafana (verdify-tsdb) -> /api/monitoring/charts
-// Okabe-Ito tabanlı, birbirinden belirgin tonlar (renk körlüğüne uygun)
+// Sakin seri renkleri; lejant ve ipuçları her serinin adını da gösterir.
 const EQUIP = {
-  heat1: { label: 'Isıtıcı 1', color: '#D55E00' },
-  heat2: { label: 'Isıtıcı 2', color: '#E69F00' },
-  fan1: { label: 'Fan 1', color: '#0072B2' },
-  fan2: { label: 'Fan 2', color: '#56B4E9' },
-  fog: { label: 'Sisleme', color: '#CC79A7' },
-  vent: { label: 'Havalandırma', color: '#009E73' },
-  grow_light_main: { label: 'Büyütme Işığı', color: '#F0E442' },
-  drip_wall: { label: 'Damla (Duvar)', color: '#332288' },
-  drip_center: { label: 'Damla (Merkez)', color: '#999999' },
+  heat1: { label: 'Isıtıcı 1', color: '#a56540' },
+  heat2: { label: 'Isıtıcı 2', color: '#c49a54' },
+  fan1: { label: 'Fan 1', color: '#326e96' },
+  fan2: { label: 'Fan 2', color: '#88b2c9' },
+  fog: { label: 'Sisleme', color: '#9d7889' },
+  vent: { label: 'Havalandırma', color: '#3c846f' },
+  grow_light_main: { label: 'Büyütme ışığı', color: '#b5af72' },
+  drip_wall: { label: 'Damla (Duvar)', color: '#4c6575' },
+  drip_center: { label: 'Damla (Merkez)', color: '#95a49a' },
 };
-// Açık tonlu (örn. sarı) çubuklar beyaz zeminde kaybolmasın diye ince koyu kenar
-const EDGE = { stroke: '#0f172a', strokeOpacity: 0.55, strokeWidth: 0.6 };
-const ZONES = { north: ['Kuzey', '#6366f1'], center: ['Merkez', '#f59e0b'], east: ['Doğu', '#10b981'], west: ['Batı', '#ec4899'] };
+// Yığılmış seriler arasındaki ince çizgi ayrımı korur.
+const EDGE = { stroke: '#fff', strokeWidth: 0.5 };
+const ZONES = { north: ['Kuzey', '#326e96'], center: ['Merkez', '#a06b38'], east: ['Doğu', '#278064'], west: ['Batı', '#925e74'] };
 const AXIS = { fill: '#64748b', fontSize: 12 };
 const LEGEND_STYLE = { fontSize: 12, color: '#475569', paddingTop: 8 };
 const fmtK = (v) => v.toFixed(2).replace('.', ',');
 
 // VPD bantları: <0.8 yüksek nem (küf riski), 0.8-1.2 hedef, >1.2 kuru
 // Renk körlüğü için: koyu mavi / orta yeşil / açık sarı (parlaklıkları farklı) + lejantta yazı
-const binColor = (v) => (v < 0.8 ? '#2563eb' : v < 1.2 ? '#10b981' : '#fcd34d');
+const binColor = (v) => (v < 0.8 ? '#467c9b' : v < 1.2 ? '#4a9277' : '#c49a54');
 
-// Isı haritası: viridis benzeri, tek yönlü parlaklık artışı (renk körlüğüne ve gri tonlamaya dayanıklı)
-const STOPS = [[0.4, [68, 1, 84]], [0.8, [49, 104, 142]], [1.2, [53, 183, 121]], [1.8, [253, 231, 37]]];
+// Isı haritası: maviden yeşile ve kuma doğru parlaklık artışı.
+const STOPS = [[0.4, [36, 75, 106]], [0.8, [69, 124, 151]], [1.2, [102, 165, 139]], [1.8, [224, 204, 136]]];
 function heatColor(v) {
   if (v <= STOPS[0][0]) return `rgb(${STOPS[0][1]})`;
   for (let i = 1; i < STOPS.length; i++) {
@@ -54,14 +54,15 @@ function Tip({ active, payload, label, unit = '', digits = 1, fmt }) {
         <div key={p.dataKey} className="mc-tip-row">
           <span className="mc-dot" style={{ background: p.color || p.fill }} />
           <span>{p.name}</span>
-          <strong>{(Array.isArray(p.value) ? p.value : [p.value]).map(v => Number(v).toFixed(digits)).join('–')}{unit}</strong>
+          <strong>{(Array.isArray(p.value) ? p.value : [p.value]).map(v => Number(v).toLocaleString('tr-TR', { minimumFractionDigits: digits, maximumFractionDigits: digits })).join('–')}{unit}</strong>
         </div>
       ))}
     </div>
   );
 }
 
-function Card({ title, sub, children, wide, right }) {
+function Card({ title, sub, children, wide, right, visible = true }) {
+  if (!visible) return null;
   return (
     <section className={`mc-card${wide ? ' mc-wide' : ''}`}>
       <header className="mc-card-head">
@@ -76,17 +77,20 @@ function Card({ title, sub, children, wide, right }) {
   );
 }
 
-export default function MonitoringCharts() {
+export default function MonitoringCharts({ active = true, refreshKey = 0 }) {
+  const [category, setCategory] = useState('climate');
   const [days, setDays] = useState(7);
   const [d, setD] = useState(null);
   const [status, setStatus] = useState('loading'); // loading | ok | error | pending
   const [tick, setTick] = useState(0);
   const [sel, setSel] = useState(null);
+  const [heatFocus, setHeatFocus] = useState([0, 0]);
   const tries = useRef(0);
   const reduce = useReducedMotion();
   const loading = status === 'loading';
 
   useEffect(() => {
+    if (!active) return;
     let live = true, timer;
     setStatus('loading');
     fetch(`${API}/api/monitoring/charts?days=${days}`)
@@ -100,21 +104,26 @@ export default function MonitoringCharts() {
       })
       .catch(() => { if (live) setStatus('error'); }); // eski veri silinmez
     return () => { live = false; clearTimeout(timer); };
-  }, [days, tick]);
+  }, [days, tick, active, refreshKey]);
 
   const head = (
     <div className="mc-head">
       <div>
-        <h3>Geçmiş grafikleri</h3>
-        <p>Saatler Denver (Colorado) saatidir.</p>
+        <h3>Geçmiş veriler</h3>
+        <p>Grafik saatleri: Denver, Colorado.</p>
       </div>
-      <div className="mc-seg" role="group" aria-label="Zaman aralığı">
+      {category !== 'climate' ? <div className="mc-seg" role="group" aria-label="Zaman aralığı">
         {[7, 14, 30].map(n => (
-          <button key={n} type="button" aria-pressed={days === n} onClick={() => { tries.current = 0; setDays(n); }}>{n} gün</button>
+          <button key={n} type="button" aria-pressed={days === n} onClick={() => { tries.current = 0; setSel(null); setHeatFocus([0, 0]); setDays(n); }}>{n} gün</button>
         ))}
-      </div>
+      </div> : <span className="mc-period">Son 24 saat</span>}
     </div>
   );
+
+  const categories = <div className="mc-categories" role="group" aria-label="Grafik türü">
+    {[['climate', 'İklim'], ['vpd', 'VPD analizi'], ['equipment', 'Ekipman']].map(([id, label]) =>
+      <button key={id} aria-pressed={category === id} onClick={() => setCategory(id)}>{label}</button>)}
+  </div>;
 
   if (!d) {
     const msg = status === 'error' ? 'Grafik verisi alınamadı. Yeniden denemek için gün aralığını değiştirin veya sayfayı yenileyin.'
@@ -123,6 +132,7 @@ export default function MonitoringCharts() {
     return (
       <section className="mc-wrap">
         {head}
+        {categories}
         <div className={`mc-state${status === 'error' ? ' bad' : ''}`} role={status === 'error' ? 'alert' : 'status'}>{msg}</div>
       </section>
     );
@@ -137,19 +147,20 @@ export default function MonitoringCharts() {
   return (
     <section className="mc-wrap">
       {head}
+      {categories}
       {status === 'error' && <div className="mc-note" role="alert">Güncel veri alınamadı, son başarılı veri gösteriliyor.</div>}
 
       <motion.div className="mc-grid" aria-busy={loading} animate={{ opacity: loading ? 0.5 : 1 }} transition={{ duration: reduce ? 0 : 0.25 }}>
-        <Card title="VPD Dağılımı" sub={`Son ${d.days} gün · hedef bandında %${total ? Math.round((inTarget / total) * 100) : 0}`}
-          right={<div className="mc-legend"><span><i style={{ background: '#2563eb' }} />Nemli &lt;0,8</span><span><i style={{ background: '#10b981' }} />Hedef 0,8–1,2</span><span><i style={{ background: '#fcd34d' }} />Kuru &gt;1,2</span></div>}>
+        <Card visible={active && category === 'vpd'} wide title="VPD dağılımı" sub={`Son ${d.days} gün · hedef bandında %${total ? Math.round((inTarget / total) * 100) : 0}`}
+          right={<div className="mc-legend"><span><i style={{ background: '#467c9b' }} />Nemli &lt;0,8</span><span><i style={{ background: '#4a9277' }} />Referans 0,8–1,2 (marul)</span><span><i style={{ background: '#c49a54' }} />Kuru ≥1,2</span></div>}>
           <div className="mc-chart">
             <Reveal k={d.days}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={d.vpd_histogram} barCategoryGap="12%">
                   <CartesianGrid vertical={false} stroke="#eef2f7" />
-                  <XAxis dataKey="bin" tick={AXIS} axisLine={false} tickLine={false} tickFormatter={v => v.toFixed(1)} />
+                  <XAxis dataKey="bin" tick={AXIS} axisLine={false} tickLine={false} tickFormatter={v => v.toFixed(1).replace('.', ',')} />
                   <YAxis tick={AXIS} axisLine={false} tickLine={false} width={34} />
-                  <Tooltip cursor={{ fill: 'rgba(148,163,184,0.12)' }} content={<Tip unit=" saat" digits={0} fmt={v => `VPD ${Number(v).toFixed(1)}–${(Number(v) + 0.1).toFixed(1)} kPa`} />} />
+                  <Tooltip cursor={{ fill: 'rgba(148,163,184,0.12)' }} content={<Tip unit=" saat" digits={0} fmt={v => `VPD ${Number(v).toFixed(1).replace('.', ',')}–${(Number(v) + 0.1).toFixed(1).replace('.', ',')} kPa`} />} />
                   <Bar dataKey="hours" name="Süre" radius={[8, 8, 0, 0]} isAnimationActive={false} {...EDGE}>
                     {d.vpd_histogram.map(b => <Cell key={b.bin} fill={binColor(b.bin)} />)}
                   </Bar>
@@ -159,7 +170,7 @@ export default function MonitoringCharts() {
           </div>
         </Card>
 
-        <Card title="Ekipman Çalışma Süresi" sub={`Günlük toplam (dk) · son ${d.days} gün`}>
+        <Card visible={active && category === 'equipment'} wide title="Ekipman çalışma süresi" sub={`Günlük toplam (dk) · son ${d.days} gün`}>
           <div className="mc-chart">
             <Reveal k={d.days}>
               <ResponsiveContainer width="100%" height="100%">
@@ -179,7 +190,7 @@ export default function MonitoringCharts() {
           </div>
         </Card>
 
-        <Card title="Bölge Sıcaklıkları" sub="Son 24 saat (°C)">
+        <Card visible={active && category === 'climate'} title="Bölge sıcaklıkları" sub="Son 24 saat (°C)">
           <div className="mc-chart">
             <Reveal k="zones">
               <ResponsiveContainer width="100%" height="100%">
@@ -198,7 +209,7 @@ export default function MonitoringCharts() {
           </div>
         </Card>
 
-        <Card title="Sıcaklık ve Hedef Bandı" sub="Son 24 saat · gölge: hedef aralığı">
+        <Card visible={active && category === 'climate'} title="Sıcaklık ve Verdify hedef bandı" sub="Son 24 saat · gölge: Verdify hedef aralığı (orkide serası)">
           <div className="mc-chart">
             <Reveal k="band">
               <ResponsiveContainer width="100%" height="100%">
@@ -207,8 +218,8 @@ export default function MonitoringCharts() {
                   <XAxis dataKey="time" tick={AXIS} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={28} />
                   <YAxis tick={AXIS} axisLine={false} tickLine={false} width={34} domain={['auto', 'auto']} tickFormatter={v => Math.round(v)} />
                   <Tooltip content={<Tip unit=" °C" />} />
-                  <Area type="monotone" dataKey="band" name="Hedef aralığı" stroke="none" fill="#34d399" fillOpacity={0.18} connectNulls isAnimationActive={false} />
-                  <Line type="monotone" dataKey="avg" name="Ortalama sıcaklık" stroke="#f97316" strokeWidth={2.5} dot={false} connectNulls isAnimationActive={false} />
+                  <Area type="monotone" dataKey="band" name="Verdify hedef aralığı" stroke="none" fill="#6f9f87" fillOpacity={0.18} connectNulls isAnimationActive={false} />
+                  <Line type="monotone" dataKey="avg" name="Ortalama sıcaklık" stroke="#326e96" strokeWidth={2.5} dot={false} connectNulls isAnimationActive={false} />
                   <Legend iconType="circle" iconSize={8} wrapperStyle={LEGEND_STYLE} />
                 </ComposedChart>
               </ResponsiveContainer>
@@ -216,21 +227,33 @@ export default function MonitoringCharts() {
           </div>
         </Card>
 
-        <Card wide title="VPD Isı Haritası" sub="Saat × gün · ortalama VPD (kPa)"
+        <Card visible={active && category === 'vpd'} wide title="VPD ısı haritası" sub="Saat × gün · ortalama VPD (kPa)"
           right={<div className="mc-scale"><span>0,4 (nemli)</span><i /><span>1,8 (kuru)</span></div>}>
-          <div className="mc-heat" tabIndex={0} role="region" aria-label={`VPD ısı haritası, ${heatDays.length} gün, saatlik ortalama kPa, Denver saati. Koyu mor nemli, sarı kuru. Gün özetleri aşağıdaki tabloda.`}>
+          <div className="mc-heat" role="grid" aria-label={`VPD ısı haritası, ${heatDays.length} gün. Mavi nemli, yeşil hedef, kum rengi kuru. Hücreler arasında yön tuşlarıyla ilerleyin.`}>
             <div className="mc-heat-hours" aria-hidden="true">
               <span />
               {Array.from({ length: 24 }, (_, h) => <span key={h}>{h % 3 === 0 ? String(h).padStart(2, '0') : ''}</span>)}
             </div>
-            {heatDays.map((day) => (
-              <div className="mc-heat-row" key={day} aria-hidden="true">
-                <span className="mc-heat-day">{day}</span>
+            {heatDays.map((day, row) => (
+              <div className="mc-heat-row" key={day} role="row">
+                <span className="mc-heat-day" role="rowheader">{day}</span>
                 {Array.from({ length: 24 }, (_, h) => {
                   const v = heatMap.get(`${day}-${h}`);
                   const txt = v == null ? `${day} saat ${h}: veri yok` : `${day} saat ${h}: ${fmtK(v)} kPa`;
                   return (
-                    <i key={h} className={`mc-cell${sel === txt ? ' sel' : ''}`} title={txt} onClick={() => setSel(txt)}
+                    <button key={h} className={`mc-cell${sel === txt ? ' sel' : ''}`} title={txt} role="gridcell" aria-label={txt}
+                      data-cell={`${row}-${h}`} tabIndex={heatFocus[0] === row && heatFocus[1] === h ? 0 : -1}
+                      onFocus={() => { setHeatFocus([row, h]); setSel(txt); }} onClick={() => setSel(txt)}
+                      onKeyDown={e => {
+                        const [r, c] = e.key === 'ArrowRight' ? [row, Math.min(23, h + 1)]
+                          : e.key === 'ArrowLeft' ? [row, Math.max(0, h - 1)]
+                            : e.key === 'ArrowDown' ? [Math.min(heatDays.length - 1, row + 1), h]
+                              : e.key === 'ArrowUp' ? [Math.max(0, row - 1), h]
+                                : e.key === 'Home' ? [row, 0] : e.key === 'End' ? [row, 23] : [];
+                        if (r == null) return;
+                        e.preventDefault();
+                        e.currentTarget.closest('.mc-heat').querySelector(`[data-cell="${r}-${c}"]`)?.focus();
+                      }}
                       style={v == null ? undefined : { background: heatColor(v) }} />
                   );
                 })}

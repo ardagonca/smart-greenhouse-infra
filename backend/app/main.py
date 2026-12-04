@@ -270,10 +270,11 @@ async def api_crop_stress():
     from app import public_data as pdata
     return {"data": await asyncio.to_thread(pdata.crop_stress)}
 
-@app.get("/api/energy/day")
-async def api_energy_day(date: str):
-    # Enerji verisi (Shelly) Verdify'ın herkese açık kaynaklarında yok; sahte sıfır yerine "veri yok" dön
-    return {"data": None}
+@app.get("/api/greenhouse/info")
+async def api_greenhouse_info():
+    # Sera adı, aktif ürün, bugünkü enerji (modellenmiş + kısmi sayaç); Verdify API'sinden, 5 dk önbellek
+    from app import public_data as pdata
+    return {"data": await asyncio.to_thread(pdata.greenhouse_info)}
 
 class ProfileIn(BaseModel):
     name: str = Field(min_length=1, max_length=50)
@@ -303,6 +304,10 @@ MAX_UPLOAD = 5_000_000
 @app.get("/api/vision/crop-health")
 def api_vision_crop_health():  # düz def: bloklayan requests thread havuzunda çalışır, event loop kilitlenmez
     return get_verdify_vision_data()
+
+@app.get("/api/vision/history")
+async def api_vision_history(limit: int = 50):
+    return {"data": await db.list_leaf(max(1, min(limit, 500)))}
 
 @app.post("/api/vision/inspect-leaf")
 async def api_vision_inspect_leaf(file: UploadFile = File(...)):

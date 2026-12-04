@@ -14,13 +14,14 @@ async def init_db():
     print("Connecting to database...")  # URL şifre içerir, log'a yazma
     for attempt in range(1, 6):  # Supabase geçici zaman aşımı verirse API ölmesin
         try:
-            pool = await asyncpg.create_pool(DB_URL, timeout=60)  # yavaş ağda bağlantı 20 sn'yi aşabiliyor
+            # Supabase session pooler'ın istemci sınırı düşük; varsayılan 10 bağlantı, yeniden başlatmada eski oturumlarla sınırı aşıyordu
+            pool = await asyncpg.create_pool(DB_URL, timeout=60, min_size=1, max_size=5)  # yavaş ağda bağlantı 20 sn'yi aşabiliyor
             break
         except Exception as e:
-            print(f"DB bağlantısı başarısız ({attempt}/5): {type(e).__name__}")
+            print(f"DB bağlantısı başarısız ({attempt}/5): {type(e).__name__}: {e}")  # asyncpg hata mesajı şifre içermez
             if attempt == 5:
                 # API ayakta kalsın: panelin çoğu Verdify'ın canlı verisini kullanır; pool=None olan fonksiyonlar boş döner
-                print("Veritabanı olmadan devam ediliyor; yeniden başlatınca tekrar denenir.")
+                print("Veritabanı olmadan devam ediliyor; dakikada bir yeniden denenecek.")
                 return
             await asyncio.sleep(5)
 
@@ -265,6 +266,15 @@ async def insert_leaf(filename, r):
                                (filename or "")[:255], r["top3"][0]["class"], r["confidence"], r["confident"], r["moist_prob"])
     except Exception as e:
         print(f"Leaf insert error: {e}")
+
+
+async def list_leaf(limit=50):
+    """Son yaprak kontrolleri (yeniden eskiye); veritabanı yoksa boş."""
+    if pool is None:
+        return []
+    async with pool.acquire() as conn:
+        rows = await conn.fetch("SELECT time, top_class, confidence, confident, moist_prob FROM leaf_diagnosis ORDER BY time DESC LIMIT $1", limit)
+    return [dict(r) for r in rows]
 
 
 async def get_latest_leaf():

@@ -6,6 +6,7 @@ Nem ve çiy noktası, sıcaklık ve VPD'den hesaplanır (Tetens/Magnus).
 """
 import io
 import math
+import threading
 import time
 
 import pandas as pd
@@ -23,12 +24,11 @@ TZ = "America/Denver"
 ZONE_REFS = {"north": "B", "west": "D", "east": "E", "center": "F"}  # panel 40/41'deki ref'ler
 EQUIP = ("heat1", "heat2", "fan1", "fan2", "fog", "vent", "grow_light_main", "drip_wall", "drip_center")
 _cache = {}
+_refreshing = set()
+_lock = threading.Lock()
 
 
-def _cached(key, ttl, fn):
-    hit = _cache.get(key)
-    if hit and time.time() - hit[0] < ttl:
-        return hit[1]
+def _refresh(key, ttl, fn, hit):
     try:
         val = fn()
     except Exception as e:
@@ -36,8 +36,27 @@ def _cached(key, ttl, fn):
         val = hit[1] if hit else None  # hata olursa eski değer; 15 sn yeniden deneme (DNS kesintisinde her istek takılmasın)
         _cache[key] = (time.time() - ttl + 15, val)
         return val
+    finally:
+        with _lock:
+            _refreshing.discard(key)
     _cache[key] = (time.time(), val)
     return val
+
+
+def _cached(key, ttl, fn):
+    """Önbellek; süresi dolunca eski değer hemen döner, tazeleme arka planda (stale-while-revalidate).
+    Böylece istekler Verdify'daki panel indirmelerini (~7 sn) beklemez; yalnız boş önbellekte ilk çağrı bekler."""
+    hit = _cache.get(key)
+    if hit and time.time() - hit[0] < ttl:
+        return hit[1]
+    with _lock:
+        busy = key in _refreshing
+        _refreshing.add(key)
+    if hit:
+        if not busy:
+            threading.Thread(target=_refresh, args=(key, ttl, fn, hit), daemon=True).start()
+        return hit[1]
+    return _refresh(key, ttl, fn, hit)
 
 
 def panel(pid, hours=24, token=TOKEN):
@@ -282,3 +301,34 @@ def dew_trend():
     t, rh = t.resample("h").mean().tz_convert(TZ), rh.resample("h").mean().tz_convert(TZ)
     return [{"name": i.strftime("%H:%M"), "current": round(dew_c(_f_to_c(t[i]), rh[i]), 1), "baseline": round(_f_to_c(t[i]), 1)}
             for i in t.index[-24:] if i in rh.index and t[i] == t[i] and rh[i] > 0]
+
+
+# ---------- Sera kimliği, ürün ve günlük enerji (api.verdify.ai) ----------
+API_V1 = "https://api.verdify.ai/api/v1"
+GH_ID = "vallery"
+
+
+def _get(path):
+    r = requests.get(f"{API_V1}/{path}", headers=H, timeout=10)
+    r.raise_for_status()
+    return r.json()
+
+
+def greenhouse_info():
+    """Sera adı, aktif ürün ve bugünkü enerji. Anlık şebeke gücü Verdify'da yok; olmayan alan None döner."""
+    def go():
+        gh = _get(f"greenhouses/{GH_ID}")
+        crops = [c for c in _get(f"greenhouses/{GH_ID}/crops") if c.get("is_active")]
+        res = _get("resources/daily")
+        health = {h.get("resource"): h.get("detail") or {} for h in res.get("health") or []}
+        meter = health.get("energy_partial_meter", {})
+        model = next((d for d in health.values() if "modeled_kwh" in d), {})
+        crop = crops[0] if crops else None
+        return {
+            "id": gh.get("id"), "name": gh.get("name"),
+            "crop": crop and {k: crop.get(k) for k in ("name", "variety", "zone", "planted_date", "expected_harvest", "stage")},
+            "energy": {"date": res.get("date"), "modeled_kwh": model.get("modeled_kwh"),
+                       "modeled_kwh_low": model.get("modeled_kwh_low"), "modeled_kwh_high": model.get("modeled_kwh_high"),
+                       "measured_partial_kwh": meter.get("measured_kwh"), "meter_coverage_pct": meter.get("meter_coverage_pct")},
+        }
+    return _cached("greenhouse_info", 300, go)

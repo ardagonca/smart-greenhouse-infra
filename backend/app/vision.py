@@ -8,7 +8,7 @@ import os
 import json
 from datetime import datetime, timedelta, timezone
 
-from app.ml.lesion import lesion_ratio
+from app.ml.lesion import lesion_ratio, plant_fraction
 
 # In-memory cache for Verdify API
 _cache = {
@@ -97,6 +97,7 @@ def get_verdify_vision_data():
 
 # Eşik altında "emin değilim": 5 katlı çapraz doğrulamada 0,7 ile fotoğrafların %79'u yanıtlanır, yanıtlananların %87'si doğru
 CONF_MIN = 0.7
+PLANT_MIN = 0.12  # karenin en az %12'si bitki tonunda olmalı (yaprak fotoğraflarında tipik %30+)
 # sınıf -> (Türkçe ad, öneri); sıra lettuce_eval.json "classes" ile aynı olmak zorunda değil, ada göre bakılır
 LETTUCE = {
     "healthy": ("Belirgin hastalık belirtisi yok", "Belirti görülmedi; bu, yaprağın kesin sağlıklı olduğu anlamına gelmez (solgunluk ve besin eksikliği tanınmaz). İzlemeye devam edin."),
@@ -208,6 +209,12 @@ def diagnose_leaf_image(image_bytes: bytes):
         w, h = img.size
         mx, my = round(w * (1 - m["crop"]) / 2), round(h * (1 - m["crop"]) / 2)
         img = img.crop((mx, my, w - mx, h - my))  # eğitimdeki merkez kırpmayla aynı
+        # Kapı: model her kareyi 5 marul sınıfından birine zorlar (ekran görüntüsüne bile "mildiyö" der).
+        # Karede yeterli bitki tonu yoksa teşhis yapılmaz; kayıt da tutulmaz (source yok), nem alarmını etkilemez.
+        pf = plant_fraction(img)
+        if pf < PLANT_MIN:
+            return {"status": "not_leaf", "plant_fraction": round(pf, 3),
+                    "message": "Bu fotoğrafta yaprak bulunamadı. Marul yaprağını yakından, kareyi dolduracak şekilde çekip tekrar deneyin."}
         x = np.asarray(img.resize((224, 224)), dtype=np.float32) / 255.0
         x = ((x - [0.485, 0.456, 0.406]) / [0.229, 0.224, 0.225]).astype(np.float32)
         x = x.transpose(2, 0, 1)
@@ -241,6 +248,7 @@ def diagnose_leaf_image(image_bytes: bytes):
             "recommendation": recommendation,
             "chlorophyll_index": round(green_ratio * 100, 1),
             "top3": top3,
+            "probs": {c: round(float(p[i]), 4) for i, c in enumerate(m["classes"])},  # 5 sınıfın tamamı (halka grafik)
             "confidence": round(conf, 4),
             "confident": confident,
             "macro_f1": m["f1"],

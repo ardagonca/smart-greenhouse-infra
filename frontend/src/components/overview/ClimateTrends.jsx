@@ -1,24 +1,26 @@
-import { API } from '../../api';
+import { API, sharedJson } from '../../api';
 import React, { useState, useEffect } from 'react';
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Legend
-} from 'recharts';
+import { ScatterChart, Scatter, XAxis, YAxis, ZAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 
-export default function ClimateTrends({ selectedDate }) {
+// Baloncuk rengi sıcaklığa göre: serin sarı -> sıcak turuncu
+const tone = (t, lo, hi) => {
+  const k = hi > lo ? (t - lo) / (hi - lo) : 0.5;
+  return `hsl(${46 - k * 24} 95% ${62 - k * 8}%)`;
+};
+function Tip({ active, payload }) {
+  if (!active || !payload?.length) return null;
+  const d = payload[0].payload;
+  return <div className="ov-tip"><b>{d.time}</b>{d.temperature} °C · nem %{d.humidity ?? '--'}</div>;
+}
+
+export default React.memo(ClimateTrends);
+function ClimateTrends({ selectedDate }) {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     setLoading(true);
-    const load = () => fetch(`${API}/api/trends/date?date=${selectedDate}`)
-      .then(res => res.json())
+    const load = () => sharedJson(`${API}/api/trends/date?date=${selectedDate}`)
       .then(json => {
         if (json && json.data) {
           const convertedData = json.data.map(d => ({
@@ -41,43 +43,44 @@ export default function ClimateTrends({ selectedDate }) {
     return () => clearInterval(id);
   }, [selectedDate]);
 
-  if (loading) {
-    return (
-      <div className="panel" style={{ height: '300px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <span style={{ color: 'var(--text-muted)' }}>Loading trends...</span>
-      </div>
-    );
-  }
-
-  if (!data || data.length === 0) {
-    return (
-      <div className="panel" style={{ height: '300px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <span style={{ color: 'var(--text-muted)' }}>No historical trends available for this date.</span>
-      </div>
-    );
-  }
+  const pts = data.filter(d => d.temperature != null).map(d => {
+    const [h, m] = String(d.time).split(':').map(Number);
+    return { ...d, h: h + (m || 0) / 60 };
+  });
+  const temps = pts.map(p => p.temperature);
+  const lo = Math.min(...temps), hi = Math.max(...temps);
+  const avg = temps.length ? temps.reduce((a, b) => a + b, 0) / temps.length : null;
+  const f1 = (v) => v.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
 
   return (
-    <div className="panel" style={{ height: '320px', padding: '24px' }}>
-      <h3 style={{ fontSize: '1.1rem', fontWeight: '600', marginBottom: '16px' }}>Daily Climate Trends</h3>
-      <div style={{ height: '240px', width: '100%' }}>
-        <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
-          <LineChart data={data} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-            <XAxis dataKey="time" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b' }} />
-            <YAxis yAxisId="left" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b' }} domain={['auto', 'auto']} />
-            <YAxis yAxisId="right" orientation="right" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b' }} domain={['auto', 'auto']} />
-            <Tooltip
-              contentStyle={{ backgroundColor: 'rgba(255, 255, 255, 0.9)', borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }}
-              itemStyle={{ fontSize: '0.85rem', fontWeight: 500 }}
-              labelStyle={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '4px' }}
-            />
-            <Legend wrapperStyle={{ fontSize: '0.85rem', marginTop: '10px' }} />
-            <Line yAxisId="left" type="monotone" dataKey="temperature" name="Temp (°C)" stroke="#f59e0b" strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
-            <Line yAxisId="right" type="monotone" dataKey="humidity" name="Humidity (%)" stroke="#0ea5e9" strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
-          </LineChart>
-        </ResponsiveContainer>
+    <div className="panel ov-card">
+      <div className="ov-head">
+        <div>
+          <h3>Günlük iklim</h3>
+          <p className="ov-sub">Saatlik sıcaklık · baloncuk boyutu nem</p>
+        </div>
       </div>
+      {loading ? <div className="ov-empty">Eğilimler yükleniyor…</div> : !pts.length ? <div className="ov-empty">Bu tarih için saatlik kayıt yok.</div> : (
+        <>
+          <div className="ov-big">
+            <b>{f1(avg)}</b><small>°C ort.</small>
+            <span className="ov-delta">{f1(lo)} – {f1(hi)} °C</span>
+          </div>
+          <div className="ov-bubbles" role="img" aria-label={`Saatlik sıcaklık, ${f1(lo)} ile ${f1(hi)} °C arası`}>
+            <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
+              <ScatterChart margin={{ top: 10, right: 12, left: 12, bottom: 0 }}>
+                <XAxis type="number" dataKey="h" domain={[0, 24]} ticks={[0, 6, 12, 18]} tickFormatter={(h) => `${String(h % 24).padStart(2, '0')}:00`} axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#94a3b8' }} />
+                <YAxis type="number" dataKey="temperature" hide domain={['dataMin - 1', 'dataMax + 1']} />
+                <ZAxis type="number" dataKey="humidity" range={[40, 520]} />
+                <Tooltip content={<Tip />} cursor={false} />
+                <Scatter data={pts} isAnimationActive={false}>
+                  {pts.map((p, i) => <Cell key={i} fill={tone(p.temperature, lo, hi)} fillOpacity={0.85} />)}
+                </Scatter>
+              </ScatterChart>
+            </ResponsiveContainer>
+          </div>
+        </>
+      )}
     </div>
   );
 }

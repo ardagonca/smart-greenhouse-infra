@@ -20,6 +20,11 @@ def lesion_mask(img: Image.Image, size=256):
     return plant & ((h < 50) | (a > -4)), plant
 
 
+def plant_fraction(img: Image.Image):
+    """Karenin bitki tonlu piksel oranı (0-1): yaprak fotoğrafı mı, değil mi kapısı için."""
+    return float(lesion_mask(img)[1].mean())
+
+
 def lesion_ratio(img: Image.Image):
     """Bitki alanının lezyonlu oranı (0-1); karede yeterli bitki yoksa None."""
     les, plant = lesion_mask(img)
@@ -33,4 +38,5 @@ if __name__ == "__main__":
     assert abs(lesion_ratio(im) - 0.25) < 0.02
     assert lesion_ratio(Image.new("RGB", (64, 64), green)) == 0
     assert lesion_ratio(Image.new("RGB", (64, 64), grey)) is None
+    assert plant_fraction(im) > 0.9 and plant_fraction(Image.new("RGB", (64, 64), grey)) == 0
     print("OK")

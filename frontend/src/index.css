@@ -1,4 +1,11 @@
+/* Katman sırası: Tailwind yardımcı sınıfları taban sıfırlamayı ezebilsin */
+@layer theme, base, utilities;
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
+/* Tailwind (Magic UI için): preflight bilerek yok, mevcut stiller bozulmasın */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@custom-variant dark (&:is(.dark *));
 
 :root {
   --bg-main: #e2e8f0; /* Light gray background */
@@ -21,10 +28,12 @@
   --shadow-card: 0 4px 15px rgba(0, 0, 0, 0.03);
 }
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+@layer base {
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
 }
 
 body {
@@ -50,7 +59,12 @@ body {
   flex-direction: column;
   width: 100vw;
   height: 100vh;
-  background: #f8fafc;
+  /* Sera teması: açık adaçayı zemin + yumuşak renk lekeleri (beyaz kartlar öne çıksın) */
+  background-color: #e2e8dd;
+  background-image:
+    radial-gradient(ellipse 60% 55% at 0% 0%, #c9e0bd 0%, transparent 70%),
+    radial-gradient(ellipse 50% 50% at 100% 20%, #cfe0ea 0%, transparent 70%),
+    radial-gradient(ellipse 55% 55% at 60% 100%, #e8dfc4 0%, transparent 70%);
   padding: 24px;
   gap: 24px;
   margin: 0;
@@ -78,11 +92,10 @@ body {
   z-index: 0;
 }
 
+/* Diğer sayfalarla aynı logo (hap yok); harita üstünde okunsun diye yalnız hafif beyaz hale */
 .dashboard-layout.weather-active header .logo {
-  background: white;
-  padding: 10px 16px;
-  border-radius: 9999px;
-  box-shadow: 0 2px 10px rgba(0,0,0,0.02);
+  text-shadow: 0 0 6px #fff, 0 0 2px #fff;
+  filter: drop-shadow(0 0 4px #ffffffcc);
 }
 
 /* Header */
@@ -134,6 +147,22 @@ header {
   display: flex;
   align-items: center;
   gap: 16px;
+}
+
+/* Üst menü dar ekranda: logo + profil üstte, sekmeler alt satırda yatay kaydırılabilir (tüm sayfalar) */
+.dashboard-layout > header { flex-shrink: 0; }
+@media (max-width: 1200px) {
+  .dashboard-layout > header { flex-wrap: wrap; gap: 14px; }
+  .dashboard-layout > header .logo { order: 1; }
+  .dashboard-layout > header .nav-right { order: 2; margin-left: auto; }
+  .dashboard-layout > header .nav-tabs { order: 3; width: 100%; margin-left: 0; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; box-sizing: border-box; }
+  .dashboard-layout > header .nav-tabs::-webkit-scrollbar { display: none; }
+  .dashboard-layout > header .nav-tab { flex: 1; white-space: nowrap; text-align: center; padding: 12px 16px; }
+}
+@media (max-width: 650px) {
+  .dashboard-layout { padding: 16px; gap: 20px; }
+  .dashboard-layout > header .nav-tabs { gap: 2px; }
+  .dashboard-layout > header .nav-tab { flex: none; font-size: .8125rem; padding: 12px; }
 }
 
 .user-profile {
@@ -420,39 +449,12 @@ header {
     overflow-y: auto;
     padding: 0;
   }
-  
+
   .dashboard-layout {
     height: auto;
     min-height: 100vh;
     border-radius: 0;
     padding: 16px;
-  }
-  
-  header {
-    flex-wrap: wrap;
-    gap: 16px;
-  }
-
-  header .logo {
-    order: 1;
-  }
-  
-  header .nav-right {
-    order: 2;
-    margin-left: auto; /* Keeps profile on the right */
-  }
-  
-  header .nav-tabs {
-    order: 3;
-    width: 100%;
-    margin-left: 0; /* Reset desktop margin */
-    justify-content: space-between;
-    display: flex;
-  }
-  
-  .nav-tab {
-    flex: 1;
-    text-align: center;
   }
 
   .dashboard-grid {
@@ -460,17 +462,67 @@ header {
     height: auto;
     overflow: visible;
   }
-  
+
   .left-col, .right-col {
     overflow-y: visible;
   }
-  
+
   .center-col {
     display: none; /* Hide 3D model on mobile for clean stacked dashboard */
   }
-  
+
   .power-scatter {
     overflow-x: auto; /* Allow scrolling if scatter plot is too wide */
     padding-bottom: 10px;
   }
 }
+
+@theme inline {
+  --animate-shine: shine var(--duration) infinite linear;
+  --animate-shiny-text: shiny-text 8s infinite;
+  @keyframes shine {
+  0% {
+    background-position: 0% 0%;
+    }
+  50% {
+    background-position: 100% 100%;
+    }
+  to {
+    background-position: 0% 0%;
+    }
+  }
+  @keyframes shiny-text {
+  0%, 90%, 100% {
+    background-position: calc(-100% - var(--shiny-width)) 0;
+    }
+  30%, 60% {
+    background-position: calc(100% + var(--shiny-width)) 0;
+    }
+  }
+}
+
+/* Magic UI renkleri (bg-background, border rengi); Monitoring kendi cam tonunu .mn içinde ezer */
+@theme {
+  --color-background: #ffffff;
+  --color-border: #e5e7eb;
+}
+
+/* Magic UI BorderBeam (CSS animasyonu) */
+@keyframes border-beam {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+/* 3D model uyarı pinleri: kart + dikey çizgi + nokta; alt uç modeldeki noktaya oturur */
+.gh-pin { --pin: #d97706; position: absolute; left: 0; bottom: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; pointer-events: none; white-space: nowrap; font-family: inherit; }
+.gh-pin.high { --pin: #dc2626; }
+.gh-pin-card { margin: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-radius: 10px; background: #ffffffe0; border: 1px solid color-mix(in srgb, var(--pin) 35%, #fff); box-shadow: 0 6px 18px #0f172a1f; backdrop-filter: blur(6px); }
+.gh-pin-card li { --c: #d97706; display: flex; flex-direction: column; gap: 1px; padding-left: 10px; border-left: 2px solid var(--c); }
+.gh-pin-card li.high { --c: #dc2626; }
+.gh-pin-card b { font-size: .6875rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--c); }
+.gh-pin-card span { font-size: .6875rem; color: #475569; }
+.gh-pin-line { width: 1px; height: var(--lift, 26px); background: color-mix(in srgb, var(--pin) 70%, #fff); }
+.gh-pin-dot { position: relative; width: 14px; height: 14px; margin-bottom: -7px; border-radius: 50%; background: var(--pin); border: 3px solid #fff; box-shadow: 0 2px 6px #0f172a40; }
+.gh-pin.high .gh-pin-dot::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--pin); animation: gh-ping 1.8s ease-out infinite; }
+@keyframes gh-ping { from { transform: scale(.6); opacity: .9; } to { transform: scale(1.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .gh-pin.high .gh-pin-dot::after { animation: none; } }
