@@ -42,9 +42,10 @@ async def api_telemetry(payload: dict):
     
     try:
         await insert_metrics(payload)
-    except Exception as e:
-        print(f"Database Insert Error: {e}")
-        
+    except (ValueError, TypeError) as e:  # bozuk ölçüm: yeniden denemek düzeltmez, köprü atar
+        return JSONResponse(status_code=422, content={"detail": f"Geçersiz ölçüm: {e}"})
+    except Exception:  # bağlantı/DNS: kaydedilmedi, köprü diske alıp sonra yeniden göndersin
+        return JSONResponse(status_code=503, content={"detail": "Ölçüm veritabanına yazılamadı"})
     return {"status": "success"}
 
 async def broadcast_message(message: dict):
@@ -78,20 +79,47 @@ async def api_ml_predict_today():
         leaf = await db.get_latest_leaf()
         r["priority"] = vision.alarm_priority(r["alarm_active"], leaf, datetime.now(timezone.utc))
         r["leaf_moist_prob"] = leaf["moist_prob"]
+        from app.advice import advice_now
+        try:
+            r["advice"] = await asyncio.to_thread(advice_now, r["alarm_active"])
+        except Exception as e:  # Verdify erişilemezse tahmin yanıtı yine de dönsün
+            print(f"advice: {e}")
+            r["advice"] = []
     return r
+
+@app.get("/api/alarms")
+async def api_alarms(limit: int = 20):
+    return await db.list_alarms(max(1, min(limit, 200)))
+
+@app.post("/api/alarms/{alarm_id}/ack")
+async def api_alarm_ack(alarm_id: int):
+    if not await db.ack_alarm(alarm_id):
+        return JSONResponse(status_code=404, content={"detail": "alarm bulunamadı"})
+    return {"ok": True}
 
 @app.get("/api/ml/predict_date")
 async def api_ml_predict_date(date: str):
     return await _forecast(date)
 
-@app.get("/api/ml/compare")
-def api_ml_compare():
-    """eval_models.py'nin yazdığı model karşılaştırması (zaman bazlı değerlendirme); henüz çalıştırılmadıysa data=None."""
+def _ml_json(name):
+    """app/ml altındaki değerlendirme çıktısı; betiği henüz çalıştırılmadıysa data=None."""
     try:
-        with open(os.path.join(os.path.dirname(__file__), "ml", "eval_results.json"), encoding="utf-8") as f:
+        with open(os.path.join(os.path.dirname(__file__), "ml", name), encoding="utf-8") as f:
             return {"data": json.load(f)}
     except FileNotFoundError:
         return {"data": None}
+
+@app.get("/api/ml/compare")
+def api_ml_compare():  # eval_models.py: zaman bazlı model karşılaştırması
+    return _ml_json("eval_results.json")
+
+@app.get("/api/ml/alarm_curve")
+def api_ml_alarm_curve():  # alarm_curve.py: olasılıksal alarm ödünleşim eğrisi
+    return _ml_json("alarm_curve.json")
+
+@app.get("/api/demo/replay")
+def api_demo_replay():  # simulate.py --demo: gerçek geçmiş olayın saat saat tekrarı
+    return _ml_json("demo_replay.json")
 
 @app.on_event("startup")
 async def startup_event():
@@ -130,6 +158,22 @@ async def _warm_loop():
                 print(f"warm {fn.__name__}: {e}")
         await asyncio.sleep(25)
 
+ALARM_EVERY = 300  # sn
+
+async def _alarm_loop():
+    """Alarm geçişlerini arayüzden bağımsız kaydeder (alarm_events). Veri/veritabanı hatasında olaya dokunmaz."""
+    from app import vision
+    await asyncio.sleep(30)
+    while True:
+        try:
+            r = await _forecast()
+            if r["status"] == "success":
+                pr = vision.alarm_priority(r["alarm_active"], await db.get_latest_leaf(), datetime.now(timezone.utc))
+                await db.sync_alarm(r["alarm_active"], pr, r["predicted_vpd_6h"])
+        except Exception as e:
+            print(f"alarm_loop: {e}")
+        await asyncio.sleep(ALARM_EVERY)
+
 RETRAIN_DAYS = 7  # tahmin modeli bu kadar günden eskiyse kendiliğinden yeniden eğitilir
 
 async def _retrain_loop():
@@ -154,6 +198,7 @@ async def _retrain_loop():
 async def warm_startup():
     asyncio.create_task(_warm_loop())
     asyncio.create_task(_retrain_loop())
+    asyncio.create_task(_alarm_loop())
 
 @app.on_event("shutdown")
 async def shutdown_event():

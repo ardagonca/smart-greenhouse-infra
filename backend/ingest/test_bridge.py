@@ -20,7 +20,7 @@ def test_spool_and_flush():
         if not up["v"]:
             raise requests.ConnectionError("API kapalı")
         sent.append(json["timestamp"])
-        return type("R", (), {"raise_for_status": lambda self: None})()
+        return type("R", (), {"status_code": 200, "raise_for_status": lambda self: None})()
 
     bridge.requests.post, bridge.time.sleep = fake_post, lambda s: None
     bridge.SPOOL = os.path.join(tempfile.mkdtemp(), "pending.jsonl")
@@ -46,6 +46,10 @@ def test_spool_and_flush():
         bridge.spool({"timestamp": t})
     bridge.requests.post = flaky
     assert bridge.flush() == 1 and open(bridge.SPOOL).read().splitlines() == ['{"timestamp": "15:00"}']
+    bridge.SPOOL = os.path.join(tempfile.mkdtemp(), "pending.jsonl")  # bozuk ölçüm (422) kuyruğa girmemeli
+    bridge.requests.post = lambda url, json=None, timeout=None: type("R", (), {"status_code": 422, "raise_for_status": lambda self: None})()
+    bridge.on_message(None, None, _Msg({"timestamp": "16:00"}))
+    assert not os.path.exists(bridge.SPOOL), "4xx yanıtı diske alınmamalı"
     print("bridge test ok")
 
 

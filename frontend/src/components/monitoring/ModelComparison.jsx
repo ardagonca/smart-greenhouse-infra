@@ -11,6 +11,51 @@ const NOTE = {
   'CNN-LSTM': 'Derin öğrenme alternatifi',
 };
 
+function AlarmCurve() {
+  const [a, setA] = useState(null);
+  useEffect(() => {
+    fetch(`${API}/api/ml/alarm_curve`).then((r) => r.json()).then((j) => setA(j.data), () => setA(null));
+  }, []);
+  if (!a) return null;
+  const pts = a.curve.map((c) => c.test);
+  const xm = Math.max(1, ...pts.map((p) => p.false_alarms_per_week), a.current.test.false_alarms_per_week);
+  const X = (v) => 40 + (v / xm) * 250;
+  const Y = (v) => 130 - v * 110;
+  const mark = (m, fill, label, dy = 4) => (
+    <g>
+      <circle cx={X(m.false_alarms_per_week)} cy={Y(m.early_ge1h)} r="5" fill={fill} />
+      <text x={X(m.false_alarms_per_week) + 8} y={Y(m.early_ge1h) + dy} fontSize="11" fill="currentColor">{label}</text>
+    </g>
+  );
+  return (
+    <>
+      <h3>Alarm ödünleşimi (olasılıksal kural, kilitli test)</h3>
+      <p className="cmp-note">
+        Alarm: {a.k_on} ardışık saat olasılık ≥ p_on ile açılır, olasılık &lt; {a.p_off} olunca kapanır. p_on, yalnız doğrulamada
+        (yanlış alarm/hf ≤ mevcut kural, en yüksek erken uyarı payı) seçildi; test sonucu seçimi etkilemedi.
+      </p>
+      <svg viewBox="0 0 320 160" role="img" aria-label="Yanlış alarm/hafta ve en az 1 saat erken uyarılan olay payı" style={{ maxWidth: 420, width: '100%' }}>
+        <line x1="40" y1="130" x2="290" y2="130" stroke="currentColor" opacity=".4" />
+        <line x1="40" y1="20" x2="40" y2="130" stroke="currentColor" opacity=".4" />
+        <polyline fill="none" stroke="#94a3b8" strokeWidth="1.5" points={pts.map((p) => `${X(p.false_alarms_per_week)},${Y(p.early_ge1h)}`).join(' ')} />
+        {mark(a.selected.test, '#16a34a', `seçilen p_on=${a.selected.p_on}`)}
+        {mark(a.current.test, '#dc2626', 'mevcut kural', -8)}
+        <text x="40" y="142" fontSize="9" textAnchor="middle" fill="currentColor">0</text>
+        <text x="290" y="142" fontSize="9" textAnchor="middle" fill="currentColor">{xm.toFixed(1)}</text>
+        <text x="36" y="133" fontSize="9" textAnchor="end" fill="currentColor">%0</text>
+        <text x="36" y="23" fontSize="9" textAnchor="end" fill="currentColor">%100</text>
+        <text x="165" y="153" fontSize="10" textAnchor="middle" fill="currentColor">yanlış alarm / hafta</text>
+        <text x="12" y="75" fontSize="10" fill="currentColor" transform="rotate(-90 12 75)" textAnchor="middle">≥1 sa erken uyarı payı</text>
+      </svg>
+      <p className="cmp-note">
+        Test: seçilen {a.selected.test.false_alarms_per_week} yanlış alarm/hf, erken uyarı %{Math.round(a.selected.test.early_ge1h * 100)}, yakalama %{Math.round(a.selected.test.caught * 100)};
+        mevcut kural {a.current.test.false_alarms_per_week} yanlış alarm/hf, erken uyarı %{Math.round(a.current.test.early_ge1h * 100)}, yakalama %{Math.round(a.current.test.caught * 100)}.
+        Test yalnızca {a.selected.test.events} olay içerir; fark küçük örneklemdir.
+      </p>
+    </>
+  );
+}
+
 export default function ModelComparison() {
   const [d, setD] = useState(undefined);
   useEffect(() => {
@@ -51,6 +96,7 @@ export default function ModelComparison() {
           )).join(' · ')}
         </p>
       )}
+      <AlarmCurve />
     </section>
   );
 }

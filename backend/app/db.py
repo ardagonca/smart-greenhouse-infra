@@ -67,6 +67,17 @@ async def init_db():
                 moist_prob REAL NOT NULL
             );
         ''')
+        # Alarm geçmişi: açılış/kapanış ve kullanıcı "gördüm" onayı
+        await conn.execute('''
+            CREATE TABLE IF NOT EXISTS alarm_events (
+                id BIGSERIAL PRIMARY KEY,
+                opened_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                closed_at TIMESTAMPTZ,
+                priority VARCHAR(10) NOT NULL,
+                min_pred_vpd REAL,
+                acknowledged_at TIMESTAMPTZ
+            );
+        ''')
         await conn.execute("INSERT INTO user_profile (id, name) VALUES (1, 'Arda') ON CONFLICT (id) DO NOTHING")
         print("Table sensor_metrics initialized.")
 
@@ -102,6 +113,7 @@ async def insert_metrics(data_dict: dict, ai_risk_score: float = None, is_high_r
             is_high_risk)
     except Exception as e:
         print(f"DB Insert Error: {e}")
+        raise  # çağıran karar versin: bağlantı hatasında köprü ölçümü diske alıp yeniden gönderir
 
 async def get_historical_data(hours: int = 24):
     """
@@ -263,6 +275,41 @@ async def get_latest_leaf():
         if r:
             return {"time": r["time"], "moist_prob": r["moist_prob"]}
     return {"time": None, "moist_prob": None}
+
+
+async def sync_alarm(active, priority, pred_vpd):
+    """Alarm durumunu olaylara yansıtır: yoksa aç, açıkken öncelik yükselt/min VPD güncelle, bitince kapat."""
+    if pool is None:
+        return
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            row = await conn.fetchrow("SELECT id FROM alarm_events WHERE closed_at IS NULL ORDER BY id DESC LIMIT 1")
+            if not active:
+                if row:
+                    await conn.execute("UPDATE alarm_events SET closed_at = NOW() WHERE id = $1", row["id"])
+            elif row:  # öncelik yalnız yükselir (yaprak sonucu eskiyince olay "normal"e düşmesin)
+                await conn.execute("UPDATE alarm_events SET priority = CASE WHEN priority = 'high' THEN 'high' ELSE $2::varchar END, "
+                                   "min_pred_vpd = LEAST(min_pred_vpd, $3) WHERE id = $1", row["id"], priority, pred_vpd)
+            else:
+                await conn.execute("INSERT INTO alarm_events (priority, min_pred_vpd) VALUES ($1, $2)", priority, pred_vpd)
+
+
+async def list_alarms(limit=20):
+    if pool is None:
+        return []
+    async with pool.acquire() as conn:
+        rows = await conn.fetch("SELECT id, opened_at, closed_at, priority, min_pred_vpd, acknowledged_at FROM alarm_events "
+                                "ORDER BY id DESC LIMIT $1", limit)
+    return [dict(r) for r in rows]
+
+
+async def ack_alarm(alarm_id):
+    """True: onaylandı (ya da zaten onaylıydı); False: kayıt yok / veritabanı yok."""
+    if pool is None:
+        return False
+    async with pool.acquire() as conn:
+        r = await conn.fetchrow("UPDATE alarm_events SET acknowledged_at = COALESCE(acknowledged_at, NOW()) WHERE id = $1 RETURNING id", alarm_id)
+    return r is not None
 
 
 async def get_profile():

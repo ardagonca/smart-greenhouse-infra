@@ -1,6 +1,16 @@
-import React from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { API } from '../../api';
+
+const fmt = (t) => new Date(t).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 export default function Alerts({ aiRisk }) {
+  const [history, setHistory] = useState([]);
+  const loadHistory = useCallback(() => {
+    fetch(`${API}/api/alarms?limit=5`).then(r => r.json()).then(d => Array.isArray(d) && setHistory(d)).catch(() => {});
+  }, []);
+  useEffect(() => { loadHistory(); const t = setInterval(loadHistory, 60000); return () => clearInterval(t); }, [loadHistory]);
+  const ack = (id) => fetch(`${API}/api/alarms/${id}/ack`, { method: 'POST' }).then(loadHistory).catch(() => {});
+
   // Determine risk level based on probability
   let riskLevel = 'loading';
   let prob = 0;
@@ -95,6 +105,9 @@ export default function Alerts({ aiRisk }) {
                   Yüksek öncelik: son yaprak fotoğrafında neme bağlı hastalık belirtisi var
                 </span>
               )}
+              {aiRisk?.advice?.map((a, i) => (
+                <span key={i} style={{fontSize: '0.78rem', color: '#7f1d1d', marginTop: '4px'}}>• {a}</span>
+              ))}
             </div>
           </div>
         );
@@ -124,6 +137,23 @@ export default function Alerts({ aiRisk }) {
           Mildiyö enfeksiyon koşulu yok · bugünkü en yüksek nem %{inf.max_rh} (ıslaklık eşiği %90)
         </div>
       ))}
+
+      {history.length > 0 && (
+        <div style={{display: 'flex', flexDirection: 'column', gap: '6px'}}>
+          <span style={{fontSize: '0.75rem', fontWeight: '700', color: '#475569'}}>Alarm geçmişi</span>
+          {history.map(a => (
+            <div key={a.id} style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', fontSize: '0.75rem', color: '#475569', borderBottom: '1px solid #f1f5f9', paddingBottom: '4px'}}>
+              <span>
+                {fmt(a.opened_at)} → {a.closed_at ? fmt(a.closed_at) : <b style={{color: '#dc2626'}}>açık</b>}
+                {' · '}{a.priority === 'high' ? 'yüksek' : 'normal'}
+              </span>
+              {a.acknowledged_at ? <span style={{color: '#16a34a'}}>✓ görüldü</span> : (
+                <button onClick={() => ack(a.id)} style={{background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '2px 8px', fontSize: '0.7rem', cursor: 'pointer', color: '#334155'}}>Gördüm</button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
 
       <style jsx="true">{`
         @keyframes pulse-red {
