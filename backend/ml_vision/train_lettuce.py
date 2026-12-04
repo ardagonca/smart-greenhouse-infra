@@ -28,7 +28,7 @@ from sklearn.tree import DecisionTreeClassifier
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from app.ml.lesion import lesion_mask, lesion_ratio  # noqa: E402
-from app.vision import _color_rule  # noqa: E402
+from app.vision import color_rule  # noqa: E402
 from lettuce_data import CLASSES  # noqa: E402
 
 MEAN, STD = [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]
@@ -140,7 +140,7 @@ def main():
 
     rep = tr.drop_duplicates("group").index.values  # her gruptan tek temsilci
     Y, pr = y[rep], P[rep].argmax(1)
-    rule = np.array([_color_rule(im)["severity"] != "Optimal" for im in imgs(tr.path[rep])]).astype(int)
+    rule = np.array([color_rule(im)["severity"] != "Optimal" for im in imgs(tr.path[rep])]).astype(int)
     B = (Y != 0).astype(int)
     M3 = np.array([0, 1, 1, 1, 2])  # formdaki "neme bağlı hastalık": mildiyö + mantar + bakteri
     p3 = np.stack([P[rep][:, M3 == c].sum(1) for c in range(3)], 1).argmax(1)
@@ -166,7 +166,7 @@ def main():
     eh = er[lab == "healthy"]
     fp = (PE[eh].argmax(1) != 0).astype(int)
     res["external_healthy_fp"] = {"value": round(float(fp.mean()), 3), "n": int(len(eh)), "ci": boot_ci(fp, fp, lambda t, _: t.mean())}
-    res["external_healthy_fp_color_rule"] = round(float(np.mean([_color_rule(im)["severity"] != "Optimal" for im in imgs(ext.path[eh])])), 3)
+    res["external_healthy_fp_color_rule"] = round(float(np.mean([color_rule(im)["severity"] != "Optimal" for im in imgs(ext.path[eh])])), 3)
     res["external_flagged_not_healthy"] = {c: round(float((PE[er[lab == c]].argmax(1) != 0).mean()), 3) for c in ("ext_wilt", "ext_K", "ext_N")}
 
     # HSV/LAB lezyon analizi: PlantSeg maskeleriyle örtüşme ve sağlıklı/hastalıklı ayırma gücü

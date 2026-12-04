@@ -31,15 +31,6 @@ def advise(active, temp_c, runtime):
     return out[:2]
 
 
-def advice_now(active):
-    """Verdify'ın canlı iç sıcaklığı ve son saatlik ekipman çalışma süreleriyle öneri listesi."""
-    if not active:
-        return []
-    from app import public_data as pdata
-    _, last, _ = pdata.runtime_last_hours(1)
-    return advise(active, pdata.zones_now()["center"]["temp_c"], last)
-
-
 if __name__ == "__main__":
     # 20 °C: es=2.339, 21 °C: es=2.486 -> +0.147 kPa; fiziksel doğrulama: RH sabit mutlak nemle VPD farkı
     assert abs(heat_gain(20) - 0.147) < 0.002

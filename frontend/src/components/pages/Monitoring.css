@@ -188,8 +188,6 @@
   .mn-val b { font-size: 1.75rem; }
   .mn-panel { padding: 16px; }
   .mn-log li { grid-template-columns: 1fr; gap: 2px; }
-  .mn #mn-view-leaf .lc { padding: 18px; }
-  .mn #mn-view-leaf .lc-prev { width: 100%; height: 220px; }
 }
 @media (max-width: 420px) {
   .mn-bento { grid-template-columns: 1fr; }

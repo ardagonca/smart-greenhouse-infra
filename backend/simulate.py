@@ -34,16 +34,17 @@ def pick_episode(vpd, thr, lead=12, tail=6, maxlen=72):
 
 
 def simulate(leaf_path, days=7, window=None):
-    from app import vision
-    from app.ml.forecast import FEATS, GAP, HOR, OFF, THR, WIN, _gbm, alarm_series, load, make, tab
+    from app.alarms import alarm_priority
+    from app.vision import leaf_diagnoser
+    from app.ml.forecast import FEATS, GAP, HOR, OFF, THR, WIN, alarm_series, forecaster, gbm, make, tab
 
-    df = load()
+    df = forecaster.load()
     X, y, idx, _ = make(df)
     times = df.index[idx]
     start = times[-1] - timedelta(days=days)
     te = np.where(times > start)[0] if window is None else np.where((times >= window[0]) & (times <= window[1]))[0]
     tr = np.arange(0, te[0] - GAP)
-    m = _gbm().fit(tab(X[tr], times[tr]), y[tr])
+    m = gbm().fit(tab(X[tr], times[tr]), y[tr])
     pred = m.predict(tab(X[te], times[te]))
     alarm = alarm_series(pred, times[te])
     vpd_now = X[te, -1, FEATS.index("vpd")]
@@ -53,13 +54,13 @@ def simulate(leaf_path, days=7, window=None):
     if leaf_path and len(on):
         leaf_at = on[0] + 1 if on[0] + 1 < len(te) else on[0]
         with open(leaf_path, "rb") as f:
-            leaf = vision.diagnose_leaf_image(f.read())
+            leaf = leaf_diagnoser.diagnose(f.read())
     rec = {"time": None, "moist_prob": None}
     rows = []
     for k, i in enumerate(te):
         if leaf_at is not None and k == leaf_at and leaf.get("confident"):
             rec = {"time": times[i].to_pydatetime(), "moist_prob": leaf["moist_prob"]}
-        pr = vision.alarm_priority(bool(alarm[k]), rec, times[i].to_pydatetime())
+        pr = alarm_priority(bool(alarm[k]), rec, times[i].to_pydatetime())
         fut = df["vpd"].iloc[idx[i] + 1: idx[i] + 1 + HOR].mean()
         rows.append({"time": times[i].isoformat(), "vpd": round(float(vpd_now[k]), 3), "pred_6h": round(float(pred[k]), 3),
                      "actual_6h": None if np.isnan(fut) else round(float(fut), 3), "alarm": bool(alarm[k]), "priority": pr})
@@ -143,14 +144,14 @@ if __name__ == "__main__":
             plot(json.load(f), os.path.splitext(a.plot)[0] + ".png")
     elif a.demo:
         from math import erf, sqrt
-        from app.ml.forecast import THR, _get, load
+        from app.ml.forecast import THR, forecaster
         import pandas as pd
         from app.advice import advise
         from winter_eval import frame, history
-        w = pick_episode(load()["vpd"], THR)
+        w = pick_episode(forecaster.load()["vpd"], THR)
         s = simulate(a.leaf, window=w)  # --leaf verilirse: alarmdan 1 saat sonra yüklenen fotoğraf (senaryo)
         out = {k: s[k] for k in ("threshold", "train_until", "leaf", "leaf_time")}
-        sg = _get()["sigma"]  # canlı modelin olasılık ölçeği (predict() ile aynı formül)
+        sg = forecaster.bundle["sigma"]  # canlı modelin olasılık ölçeği (predict() ile aynı formül)
         eq = frame(history())  # o saatteki gerçek ekipman durumu (Verdify arşivi) -> o saatin önerisi
         def adv(r):
             t = pd.Timestamp(r["time"])

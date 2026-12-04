@@ -3,7 +3,6 @@
 .ov-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .ov-head h3 { font-size: 1rem; font-weight: 600; color: #0f172a; }
 .ov-sub { margin-top: 3px; font-size: .78rem; color: var(--text-muted); }
-.ov-icon { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 50%; color: #475569; font-size: .9rem; }
 .ov-live { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #f1f5f9; color: #64748b; font-size: .72rem; font-weight: 500; white-space: nowrap; }
 .ov-live::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #94a3b8; }
 .ov-live.on { background: #ecfdf3; color: #047857; }

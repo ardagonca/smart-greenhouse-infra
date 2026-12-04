@@ -53,32 +53,10 @@
 /* Monitoring kartlarındaki küçük görseller (MonitoringViz.jsx) */
 .mv-spark { height: 54px; margin: 2px -4px 0; }
 .mv-empty { display: flex; align-items: center; justify-content: center; font-size: 0.75rem; color: var(--text-soft); }
-.mv-chip { font-size: 0.75rem; padding: 3px 10px; border-radius: 999px; align-self: flex-start; font-weight: 600; background: #f1f5f9; color: var(--text-soft); }
-.mv-chip.ok { background: var(--ok-bg); color: var(--ok); }
-.mv-chip.warn { background: var(--warn-bg); color: var(--warn); }
-.mv-chip.bad { background: var(--bad-bg); color: var(--bad); }
-
-.mv-run { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
-.mv-run-track { flex: 1; height: 6px; border-radius: 999px; background: #f1f5f9; overflow: hidden; }
-.mv-run-fill { height: 100%; width: 100%; transform-origin: left center; border-radius: 999px; background: #cbd5e1; }
-.mv-run-fill.on { background: var(--ok); }
-.mv-run span { font-size: 0.75rem; font-weight: 700; color: var(--text-soft); min-width: 34px; text-align: right; }
-
-.mv-bullet { margin-top: 12px; }
-.mv-bullet-track { position: relative; height: 10px; border-radius: 999px; background: #f1f5f9; }
-.mv-band { position: absolute; top: 0; bottom: 0; background: rgba(16, 185, 129, 0.22); border-radius: 999px; }
-.mv-target { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #0f172a; transform: translateX(-1px); border-radius: 2px; }
-.mv-dot-lane { position: absolute; inset: 0; pointer-events: none; }
-.mv-dot { position: absolute; top: 50%; right: 0; width: 16px; height: 16px; margin: -8px -8px 0 0; border-radius: 50%; background: #10b981; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.25); }
-.mv-dot.off { background: #f59e0b; }
-.mv-bullet-scale { position: relative; height: 16px; font-size: 0.75rem; color: var(--text-soft); margin-top: 6px; }
-.mv-bullet-scale span { position: absolute; transform: translateX(-50%); }
-.mv-bullet-scale span:first-child { transform: none; }
-.mv-bullet-scale span:last-child { transform: translateX(-100%); }
 
 .mc-seg button:focus-visible { outline: 3px solid #3b82f6; outline-offset: 2px; }
 @media (max-width: 560px) { .mc-seg { width: 100%; } .mc-seg button { flex: 1; padding: 0 8px; } .mc-legend { flex-wrap: wrap; } .mc-card { padding: 16px; } .mc-chart { height: 240px; } }
-@media (prefers-reduced-motion: reduce) { .mc-seg button, .mv-run-fill { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .mc-seg button { transition: none !important; } }
 
 /* Match the monitoring page's quiet data surfaces. */
 .mn .mc-wrap { gap: 16px; }

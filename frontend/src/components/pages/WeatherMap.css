@@ -149,7 +149,6 @@
 
 /* Beautiful soft blobs for the map background */
 
-
 .center-pin {
   position: absolute;
   top: -20px;
@@ -172,18 +171,11 @@
   border-radius: 50%;
 }
 
-
 .glass-card h3 {
   margin: 0;
   font-size: 15px;
   color: #333;
   font-weight: 600;
-}
-
-.card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
 }
 
 /* Pollution Card */
@@ -227,26 +219,6 @@
   margin: 15px 0;
   flex: 1;
   gap: 16px;
-}
-
-.wind-speed-display {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.wind-speed-display .number {
-  font-size: 32px;
-  font-weight: 800;
-  color: #111;
-  line-height: 1;
-}
-
-.wind-speed-display .unit {
-  font-size: 11px;
-  color: #666;
-  font-weight: 600;
-  margin-top: 4px;
 }
 
 /* Compass Radar */
@@ -338,32 +310,6 @@
   filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2));
 }
 
-.airflow-footer {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: linear-gradient(90deg, rgba(232,245,233,1) 0%, rgba(255,255,255,0) 100%);
-  padding: 8px 12px;
-  border-radius: 10px;
-  width: 100%;
-}
-
-.airflow-footer .leaf-icon {
-  font-size: 20px;
-}
-
-.airflow-footer div strong {
-  display: block;
-  font-size: 12px;
-  color: #2e7d32;
-}
-
-.airflow-footer div p {
-  margin: 0;
-  font-size: 10px;
-  color: #666;
-}
-
 /* Carbon Card */
 .carbon-card {
   flex: 1.5;
@@ -386,36 +332,6 @@
 
 .carbon-card .dot.current { background: #4caf50; }
 .carbon-card .dot.baseline { background: #3b82f6; }
-
-.carbon-offset {
-  background: #111;
-  border-radius: 20px;
-  padding: 10px 20px;
-  display: flex;
-  align-items: center;
-  gap: 15px;
-  margin-top: auto;
-}
-
-.carbon-leaf {
-  font-size: 24px;
-}
-
-.carbon-info {
-  display: flex;
-  flex-direction: column;
-}
-
-.carbon-info .label {
-  color: #aaa;
-  font-size: 11px;
-}
-
-.carbon-info .value {
-  color: #4caf50;
-  font-size: 14px;
-  font-weight: 700;
-}
 
 /* Move Zoom Control to middle right */
 .leaflet-top.leaflet-right {
