@@ -18,7 +18,7 @@ from math import erf, sqrt
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.metrics import average_precision_score, brier_score_loss, matthews_corrcoef, precision_score, recall_score
 
-from app.ml.forecast import GAP, HOR, K_ON, OFF, THR, WIN, alarm_series, load, make, tab
+from app.ml.forecast import GAP, HOR, K_ON, OFF, THR, WIN, alarm_series, forecaster, make, tab
 
 FOLDS, BOOT, SEEDS = 5, 400, (0, 1, 2)
 
@@ -173,7 +173,7 @@ def ece(prob_true, prob_pred, bins=10):
 
 
 def main():
-    df = load()
+    df = forecaster.load()
     X, y, idx, _ = make(df)
     times = df.index[idx]
     print(f"Saatlik satır: {len(df)} | örnek: {len(y)} | {times[0]:%Y-%m-%d} → {times[-1]:%Y-%m-%d} | risk oranı: {(y < THR).mean():.1%}")

@@ -1,14 +1,16 @@
 import { API } from '../../api';
 import React, { useState, useEffect } from 'react';
 import {
-  LineChart, Line, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine
+  AreaChart, Area, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine
 } from 'recharts';
 import { motion, useReducedMotion } from 'motion/react';
+import { NumberTicker } from '@/components/ui/number-ticker';
 import './Analytics.css';
 
 const RISK_THRESHOLD = 0.5; // olasılık skoru için görsel "yüksek risk" sınırı
 const VPD_RISK_LIMIT = 0.8; // backend etiketleme kuralı: VPD < 0.8 kPa = yüksek nem riski
-const AXIS = { stroke: '#64748b', tick: { fontSize: 12 }, tickLine: false };
+const AXIS = { stroke: '#94a3b8', tick: { fontSize: 11, fill: '#94a3b8' }, tickLine: false, axisLine: false };
+const WET_RH = 85; // mildiyö için ıslaklık eşiğine yakın nem (Overview'daki ıslaklık eşiği %90)
 const RANGES = [{ hours: 24, label: 'Son 24 saat', slug: '24-saat' }, { hours: 168, label: 'Son 7 gün', slug: '7-gun' }, { hours: 720, label: 'Son 30 gün', slug: '30-gun' }];
 
 const fmt = (v) => (typeof v === 'number' ? v.toLocaleString('tr-TR', { maximumFractionDigits: 2 }) : v);
@@ -30,21 +32,48 @@ function ChartTip({ active, payload }) {
   );
 }
 
-function LineBlock({ data, dataKey, name, stroke, width, limit, animate, domain = ['auto', 'auto'], limitLabel }) {
+const stats = (data, k) => {
+  const v = data.map((d) => d[k]).filter((x) => typeof x === 'number');
+  return v.length ? { avg: v.reduce((a, b) => a + b, 0) / v.length, min: Math.min(...v), max: Math.max(...v), n: v.length } : null;
+};
+const f1 = (x) => x.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
+const ITEM = { hidden: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: 'easeOut' } } };
+
+const ICONS = {
+  temp: <path d="M14 14.76V5a2 2 0 1 0-4 0v9.76a4 4 0 1 0 4 0Z" />,
+  hum: <path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z" />,
+  vpd: <><path d="M3 12h4l3-7 4 14 3-7h4" /></>,
+  risk: <><path d="M12 3 2 20h20L12 3Z" /><path d="M12 10v4M12 17h.01" /></>,
+  band: <><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></>,
+};
+const Icon = ({ k }) => (
+  <span className="an-ic" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{ICONS[k]}</svg>
+  </span>
+);
+
+// Kart başlığı: ikon dairesi + başlık + sağda gri meta
+function Head({ icon, id, title, meta }) {
   return (
-    <ResponsiveContainer width="100%" height="100%">
-      <LineChart data={data} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-        <CartesianGrid vertical={false} stroke="#e2e8f0" />
-        <XAxis dataKey="timeLabel" {...AXIS} minTickGap={32} />
-        <YAxis {...AXIS} domain={domain} axisLine={false} />
-        <Tooltip content={<ChartTip />} />
-        {limit !== undefined && (
-          <ReferenceLine y={limit} stroke="#475569" strokeDasharray="6 4" label={limitLabel && { value: limitLabel, position: 'insideBottomRight', fill: '#475569', fontSize: 12 }} />
-        )}
-        <Line type="monotone" dataKey={dataKey} name={name} stroke={stroke} strokeWidth={width} dot={false} activeDot={{ r: 5 }}
-          isAnimationActive={animate} animationDuration={1000} animationEasing="ease-out" />
-      </LineChart>
-    </ResponsiveContainer>
+    <div className="an-head2">
+      <Icon k={icon} />
+      <h3 id={id}>{title}</h3>
+      {meta && <span className="an-meta">{meta}</span>}
+    </div>
+  );
+}
+
+// Küçük özet kutusu: ikon + etiket, büyük sayı + birim, altta aralık
+function Tile({ icon, label, value, d = 1, unit, sub, tone }) {
+  return (
+    <motion.section variants={ITEM} className="an-card an-tile" aria-label={label}>
+      <Head icon={icon} title={label} />
+      <div className="an-num">
+        <b className={tone === 'bad' ? 'bad' : ''}>{value == null ? '--' : <NumberTicker value={value} decimalPlaces={d} className="tracking-tight text-inherit" />}</b>
+        {unit && <small>{unit}</small>}
+      </div>
+      <span className="an-meta">{sub}</span>
+    </motion.section>
   );
 }
 
@@ -107,24 +136,30 @@ export default function Analytics() {
   const vpds = data.map(d => d.vpd).filter(v => typeof v === 'number');
   const lowVpd = vpds.filter(v => v < VPD_RISK_LIMIT).length;
   const animate = drawing && !reduce;
+  const sT = stats(data, 'temp'), sH = stats(data, 'hum'), sV = stats(data, 'vpd');
+  const inBand = vpds.filter(v => v >= VPD_RISK_LIMIT && v <= 1.2).length;
+  const highVpd = vpds.length - inBand - lowVpd;
+  const wet = data.filter(d => typeof d.hum === 'number' && d.hum >= WET_RH).length;
 
   const container = { hidden: {}, show: { transition: { staggerChildren: reduce ? 0 : 0.1 } } };
-  const item = { hidden: { opacity: reduce ? 1 : 0, y: reduce ? 0 : 12 }, show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: 'easeOut' } } };
 
   return (
     <main className="an">
       <div className="an-head">
         <div>
           <h2>Geçmiş veri analizi</h2>
-          <p>Sera ölçümlerinin {range.label.toLowerCase()} içindeki seyri · saatler yerel saat (tarayıcı)</p>
+          <p>{range.label} · yerel saat</p>
         </div>
         <div className="an-tools">
             <div className="an-seg" role="group" aria-label="Zaman aralığı">
               {RANGES.map(r => (
-                <button key={r.hours} type="button" aria-pressed={range === r} className={range === r ? 'on' : ''} onClick={() => pick(r)}>{r.label}</button>
+                <button key={r.hours} type="button" aria-pressed={range === r} className={range === r ? 'on' : ''} onClick={() => pick(r)}>
+                  {range === r && <motion.span layoutId="an-seg-pill" className="an-seg-pill" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />}
+                  <span className="relative">{r.label}</span>
+                </button>
               ))}
             </div>
-            {data.length > 0 && <button type="button" className="an-btn" onClick={() => downloadCsv(data, range.slug)}>CSV olarak indir ({range.label.toLowerCase()})</button>}
+            {data.length > 0 && <button type="button" className="an-btn" onClick={() => downloadCsv(data, range.slug)}>CSV indir</button>}
         </div>
       </div>
 
@@ -135,88 +170,101 @@ export default function Analytics() {
       ) : data.length === 0 ? (
         <div className="an-state"><strong>{range.label} için kayıt yok</strong>Bu aralıkta sensör kaydı bulunmuyor olabilir. Daha geniş bir zaman aralığı seçin ya da sunucunun veri kaydettiğinden emin olun.</div>
       ) : (
-        <motion.div className="an-body" variants={container} initial="hidden" animate="show">
-          {hasRisk ? (
-          <motion.section variants={item} className="an-hero" aria-labelledby="an-risk">
-            <div className="an-hero-top">
-              <div>
-                <h3 id="an-risk">Hastalık riski skoru</h3>
-                <p className="an-hero-sub">Her saatin en yüksek skoru (telemetri modeli, 0 ile 1 arası). Kesikli çizgi {fmt(RISK_THRESHOLD)} eşiğini gösterir.</p>
-              </div>
-              {peak !== null && (
-                <div className="an-peak">
-                  <div className="an-peak-val" style={{ color: peak >= RISK_THRESHOLD ? 'var(--bad)' : 'var(--text-main)' }}>{fmt(peak)}</div>
-                  <div className="an-peak-lbl">{peak >= RISK_THRESHOLD ? '▲ Eşik aşıldı · ' : ''}dönemin en yüksek skoru</div>
-                </div>
-              )}
+        <motion.div className="an-grid" variants={container} initial="hidden" animate="show">
+          <Tile icon="temp" label="Ortalama sıcaklık" value={sT?.avg} unit="°C" sub={sT ? `${f1(sT.min)} – ${f1(sT.max)} °C` : 'Veri yok'} />
+          <Tile icon="hum" label="Ortalama nem" value={sH?.avg} d={0} unit="%" sub={sH ? `%${f1(sH.min)} – %${f1(sH.max)}` : 'Veri yok'} />
+          <Tile icon="vpd" label="Ortalama VPD" value={sV?.avg} d={2} unit="kPa" sub={sV ? `${fmt(sV.min)} – ${fmt(sV.max)} kPa` : 'Veri yok'} />
+          {hasRisk
+            ? <Tile icon="risk" label="En yüksek risk" value={peak} d={2} tone={peak >= RISK_THRESHOLD ? 'bad' : ''} sub={peak >= RISK_THRESHOLD ? `▲ ${fmt(RISK_THRESHOLD)} eşiği aşıldı` : `✓ ${fmt(RISK_THRESHOLD)} eşiğinin altında`} />
+            : <Tile icon="risk" label="Düşük VPD" value={vpds.length ? lowVpd : null} d={0} unit="saat" tone={lowVpd > 0 ? 'bad' : ''} sub={`${lowVpd > 0 ? '▲' : '✓'} ${fmt(VPD_RISK_LIMIT)} kPa altında`} />}
+
+          {/* Ana grafik: vurgulu sütunlar */}
+          <motion.section variants={ITEM} className="an-card an-hero2" aria-labelledby="an-main">
+            <Head icon={hasRisk ? 'risk' : 'vpd'} id="an-main" title={hasRisk ? 'Hastalık riski skoru' : 'VPD (kPa)'}
+              meta={hasRisk ? `Turuncu: ${fmt(RISK_THRESHOLD)} eşiğini aşan saatler` : null} />
+            <div className="an-num">
+              <b>{hasRisk ? fmt(peak) : sV ? fmt(Number(sV.avg.toFixed(2))) : '--'}</b>
+              <small>{hasRisk ? 'dönemin en yüksek skoru' : 'kPa ort.'}</small>
+              {!hasRisk && <span className="an-legend"><i className="g" />Hedefte (0,8–1,2) <i className="o" />Düşük <i className="s" />Yüksek</span>}
             </div>
-            <div className="an-hero-chart" role="img" aria-label={`Risk skoru grafiği, dönemin en yüksek değeri ${fmt(peak)}`}>
+            <div className="an-hero-chart" role="img" aria-label={hasRisk ? `Risk skoru grafiği, en yüksek ${fmt(peak)}` : `VPD grafiği, ${vpds.length} saatin ${lowVpd} tanesi ${fmt(VPD_RISK_LIMIT)} kPa altında`}>
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={data} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+                <BarChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }} barCategoryGap="22%">
+                  <CartesianGrid vertical={false} stroke="#eef1f4" />
+                  <XAxis dataKey="timeLabel" {...AXIS} minTickGap={40} />
+                  <YAxis {...AXIS} domain={hasRisk ? [0, 1] : [0, 'auto']} width={40} tickFormatter={fmt} />
+                  <Tooltip content={<ChartTip />} cursor={{ fill: '#0f172a08' }} />
+                  <ReferenceLine y={hasRisk ? RISK_THRESHOLD : VPD_RISK_LIMIT} stroke="#94a3b8" strokeDasharray="5 4" />
+                  <Bar dataKey={hasRisk ? 'risk' : 'vpd'} name={hasRisk ? 'Risk skoru' : 'VPD (kPa)'} radius={[3, 3, 0, 0]} isAnimationActive={animate} animationDuration={900}>
+                    {data.map((d, i) => {
+                      const v = hasRisk ? d.risk : d.vpd;
+                      const c = v == null ? '#e2e8f0' : hasRisk ? (v >= RISK_THRESHOLD ? '#f47b2f' : '#cbd2d9') : v < VPD_RISK_LIMIT ? '#f4a259' : v <= 1.2 ? '#6a9f45' : '#cbd2d9';
+                      return <Cell key={i} fill={c} />;
+                    })}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </motion.section>
+
+          {/* Sıcaklık: basamak + çizgili dolgu */}
+          <motion.section variants={ITEM} className="an-card an-side" aria-labelledby="an-temp">
+            <Head icon="temp" id="an-temp" title="Sıcaklık" />
+            <div className="an-num"><b>{sT ? f1(sT.max) : '--'}</b><small>°C en yüksek</small></div>
+            <div className="an-side-chart" role="img" aria-label="Sıcaklık grafiği, °C">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
                   <defs>
-                    <linearGradient id="colorRisk" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#ef4444" stopOpacity={0.35} />
-                      <stop offset="100%" stopColor="#ef4444" stopOpacity={0.02} />
-                    </linearGradient>
+                    <pattern id="an-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                      <rect width="6" height="6" fill="#f1f7ec" />
+                      <line x1="0" y1="0" x2="0" y2="6" stroke="#d3e6c6" strokeWidth="2" />
+                    </pattern>
                   </defs>
-                  <CartesianGrid vertical={false} stroke="#e2e8f0" />
-                  <XAxis dataKey="timeLabel" {...AXIS} minTickGap={32} />
-                  <YAxis {...AXIS} domain={[0, 1]} axisLine={false} />
+                  <CartesianGrid vertical={false} stroke="#eef1f4" strokeDasharray="3 3" />
+                  <XAxis dataKey="timeLabel" {...AXIS} minTickGap={50} />
+                  <YAxis {...AXIS} domain={['dataMin - 1', 'dataMax + 1']} width={40} tickFormatter={(v) => f1(v)} />
                   <Tooltip content={<ChartTip />} />
-                  <ReferenceLine y={RISK_THRESHOLD} stroke="#b91c1c" strokeDasharray="6 4" label={{ value: 'Yüksek risk eşiği', position: 'insideTopRight', fill: '#b91c1c', fontSize: 12 }} />
-                  <Area type="monotone" dataKey="risk" name="Risk skoru" stroke="#ef4444" strokeWidth={2.5} fill="url(#colorRisk)"
-                    isAnimationActive={animate} animationDuration={1000} animationEasing="ease-out" />
+                  <Area type="stepAfter" dataKey="temp" name="Sıcaklık (°C)" stroke="#6a9f45" strokeWidth={2} fill="url(#an-hatch)" isAnimationActive={animate} animationDuration={900} />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
           </motion.section>
-          ) : (
-          <motion.section variants={item} className="an-hero" aria-labelledby="an-vpd-hero">
-            <div className="an-hero-top">
-              <div>
-                <h3 id="an-vpd-hero">Ortalama VPD (kPa)</h3>
-                <p className="an-hero-sub">Saatlik ortalama buhar basıncı açığı. Kesikli çizgi {fmt(VPD_RISK_LIMIT)} kPa: bunun altı yüksek nem riski demektir.</p>
-              </div>
-              {vpds.length > 0 && (
-                <div className="an-peak">
-                  <div className="an-peak-val" style={{ color: lowVpd > 0 ? 'var(--bad)' : 'var(--text-main)' }}>{lowVpd}</div>
-                  <div className="an-peak-lbl">{lowVpd > 0 ? '▲ ' : '✓ '}saat sınırın altında ({fmt(VPD_RISK_LIMIT)} kPa)</div>
-                </div>
-              )}
-            </div>
-            <div className="an-hero-chart" role="img" aria-label={`VPD grafiği, ${vpds.length} ölçümün ${lowVpd} tanesi ${fmt(VPD_RISK_LIMIT)} kPa sınırının altında`}>
-              <LineBlock data={data} dataKey="vpd" name="VPD (kPa)" stroke="#15803d" width={2.5} limit={VPD_RISK_LIMIT} limitLabel="0,8 kPa sınırı" animate={animate} />
+
+          {/* Nem: ince sütunlar, %85 ve üstü vurgulu */}
+          <motion.section variants={ITEM} className="an-card an-half" aria-labelledby="an-hum">
+            <Head icon="hum" id="an-hum" title="Nem" meta={`≥%${WET_RH} nemli saat: ${wet}`} />
+            <div className="an-num"><b>{sH ? f1(sH.max) : '--'}</b><small>% en yüksek</small></div>
+            <div className="an-half-chart" role="img" aria-label={`Nem grafiği; ${wet} saat yüzde ${WET_RH} ve üstünde`}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} barCategoryGap="35%">
+                  <XAxis dataKey="timeLabel" {...AXIS} minTickGap={50} />
+                  <YAxis {...AXIS} domain={[0, 100]} width={32} />
+                  <Tooltip content={<ChartTip />} cursor={{ fill: '#0f172a08' }} />
+                  <Bar dataKey="hum" name="Nem (%)" radius={[3, 3, 3, 3]} isAnimationActive={animate} animationDuration={900}>
+                    {data.map((d, i) => <Cell key={i} fill={d.hum >= WET_RH ? '#0891b2' : '#d5dbe1'} />)}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
             </div>
           </motion.section>
-          )}
 
-          <motion.div variants={item} className="an-minor">
-            <section aria-labelledby="an-temp">
-              <h3 id="an-temp">Ortalama sıcaklık (°C)</h3>
-              <p>Saatlik ortalama iç ortam sıcaklığı</p>
-              <div className="an-minor-chart" role="img" aria-label="Ortalama sıcaklık grafiği, °C">
-                <LineBlock data={data} dataKey="temp" name="Sıcaklık (°C)" stroke="#2563eb" width={2} animate={animate} />
-              </div>
-            </section>
-
-            <section aria-labelledby="an-hum">
-              <h3 id="an-hum">Ortalama nem (%)</h3>
-              <p>Saatlik ortalama iç ortam bağıl nemi</p>
-              <div className="an-minor-chart" role="img" aria-label="Ortalama nem grafiği, yüzde">
-                <LineBlock data={data} dataKey="hum" name="Nem (%)" stroke="#0891b2" width={2} animate={animate} />
-              </div>
-            </section>
-
-            {hasRisk && (
-            <section aria-labelledby="an-vpd">
-              <h3 id="an-vpd">Ortalama VPD (kPa)</h3>
-              <p>Kesikli çizgi: {fmt(VPD_RISK_LIMIT)} kPa altı yüksek nem riski</p>
-              <div className="an-minor-chart" role="img" aria-label="Ortalama VPD grafiği, kPa">
-                <LineBlock data={data} dataKey="vpd" name="VPD (kPa)" stroke="#15803d" width={2} limit={VPD_RISK_LIMIT} animate={animate} />
-              </div>
-            </section>
+          {/* VPD hedef bandı özeti */}
+          <motion.section variants={ITEM} className="an-card an-half" aria-labelledby="an-band">
+            <Head icon="band" id="an-band" title="VPD referans bandı" meta="0,8–1,2 kPa · marul" />
+            <div className="an-num"><b>{vpds.length ? `%${Math.round((inBand / vpds.length) * 100)}` : '--'}</b><small>sürenin bantta geçti</small></div>
+            {vpds.length > 0 && (
+              <>
+                <div className="an-band" role="img" aria-label={`${vpds.length} saatin ${inBand} tanesi hedefte, ${lowVpd} tanesi düşük, ${highVpd} tanesi yüksek`}>
+                  {[[lowVpd, 'o'], [inBand, 'g'], [highVpd, 's']].map(([n, c]) => n > 0 && <i key={c} className={c} style={{ flexGrow: n }} />)}
+                </div>
+                <div className="an-band-legend">
+                  <span><i className="o" />Düşük <b>{lowVpd} sa</b></span>
+                  <span><i className="g" />Hedefte <b>{inBand} sa</b></span>
+                  <span><i className="s" />Yüksek <b>{highVpd} sa</b></span>
+                </div>
+              </>
             )}
-          </motion.div>
+          </motion.section>
         </motion.div>
       )}
     </main>

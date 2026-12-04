@@ -7,6 +7,7 @@ import { motion } from 'motion/react';
 import { cardIn, CountUp, Reveal } from '../../motionKit';
 import 'leaflet/dist/leaflet.css';
 import './WeatherMap.css';
+import '../overview/OverviewCards.css';
 
 export default function WeatherMap({ sensorData }) {
   const [weatherData, setWeatherData] = useState(null);
@@ -61,7 +62,7 @@ export default function WeatherMap({ sensorData }) {
   // Longmont, Colorado coordinates for the map
   const mapCenter = [40.1672, -105.1019];
 
-  const temp = weatherData?.temperature_c != null ? weatherData.temperature_c.toFixed(1) : '--';
+  const temp = weatherData?.temperature_c != null ? weatherData.temperature_c.toFixed(1).replace('.', ',') : '--';
   const humidity = weatherData?.humidity != null ? weatherData.humidity.toFixed(0) : '--';
   const rainChance = weatherData?.precip_prob_pct != null ? weatherData.precip_prob_pct.toFixed(0) : '--';
   const windSpeed = weatherData?.wind_speed_kmh != null ? weatherData.wind_speed_kmh.toFixed(1) : '--';
@@ -108,24 +109,28 @@ export default function WeatherMap({ sensorData }) {
       ${zoomLevel >= 9 ? `
       <div class="floating-bubbles-map-anchored" style="transform: scale(${clampedScale}); transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);">
         <div class="bubble bubble-rain">
-          <div class="icon">🌧️</div>
-          <div class="value">${rainChance} <span>%</span></div>
-          <div class="label">RAIN CHANCE</div>
+          <div class="b-icon"><i></i><i></i><i></i></div>
+          <div class="label">Yağış olasılığı</div>
+          <div class="value">${rainChance}</div>
+          <div class="unit">%</div>
         </div>
         <div class="bubble bubble-temp">
-          <div class="icon">☀️</div>
-          <div class="value">${temp} <span>°C</span></div>
-          <div class="label">TEMPERATURE</div>
+          <div class="b-icon"><i></i><i></i><i></i></div>
+          <div class="label">Sıcaklık</div>
+          <div class="value">${temp}</div>
+          <div class="unit">°C</div>
         </div>
         <div class="bubble bubble-humidity">
-          <div class="icon">💧</div>
-          <div class="value">${humidity} <span>%</span></div>
-          <div class="label">HUMIDITY</div>
+          <div class="b-icon"><i></i><i></i><i></i></div>
+          <div class="label">Nem</div>
+          <div class="value">${humidity}</div>
+          <div class="unit">%</div>
         </div>
         <div class="bubble bubble-aqi">
-          <div class="icon">☀️</div>
-          <div class="value">${solar} <span>W/m²</span></div>
-          <div class="label">SOLAR RAD.</div>
+          <div class="b-icon"><i></i><i></i><i></i></div>
+          <div class="label">Güneş ışınımı</div>
+          <div class="value">${solar}</div>
+          <div class="unit">W/m²</div>
         </div>
       </div>
       ` : ''}
@@ -144,15 +149,19 @@ export default function WeatherMap({ sensorData }) {
         className="leaflet-map-background"
       >
         <ZoomControl position="topright" />
+        {/* Esri Light Gray Canvas: hızlı CDN, anahtarsız, açık gri altlık + ayrı etiket katmanı.
+            OSM'in ücretsiz sunucusu yavaştı (döşeme başına 1-2 sn). Kullanım şartı: Esri atfı görünür olmalı. */}
         <TileLayer
-          url="https://mt1.google.com/vt/lyrs=p&x={x}&y={y}&z={z}"
-          attribution=""
+          url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}"
+          maxZoom={16}
+          attribution='Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap katkıcıları'
         />
+        <TileLayer url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}" maxZoom={16} />
 
         {/* Heatmap Blobs using dynamic Polygons that deform based on Wind Direction! */}
-        <Polygon positions={generateDeformedBlob(centerPos[0], centerPos[1], 17000, 1)} pathOptions={{ stroke: false, className: 'blob-soft', fillColor: '#8bc34a', fillOpacity: 0.28, interactive: false }} />
-        <Polygon positions={generateDeformedBlob(centerPos[0], centerPos[1], 10500, 2)} pathOptions={{ stroke: false, className: 'blob-soft', fillColor: '#fcd34d', fillOpacity: 0.42, interactive: false }} />
-        <Polygon positions={generateDeformedBlob(centerPos[0], centerPos[1], 5800, 3)} pathOptions={{ stroke: false, className: 'blob-soft', fillColor: '#f97316', fillOpacity: 0.5, interactive: false }} />
+        <Polygon positions={generateDeformedBlob(centerPos[0], centerPos[1], 17000, 1)} pathOptions={{ color: '#0f766e', weight: 1, opacity: 0.35, fillColor: '#5eead4', fillOpacity: 0.22, interactive: false }} />
+        <Polygon positions={generateDeformedBlob(centerPos[0], centerPos[1], 10500, 2)} pathOptions={{ color: '#0f766e', weight: 1, opacity: 0.4, fillColor: '#2dd4bf', fillOpacity: 0.28, interactive: false }} />
+        <Polygon positions={generateDeformedBlob(centerPos[0], centerPos[1], 5800, 3)} pathOptions={{ color: '#0f766e', weight: 1, opacity: 0.45, fillColor: '#14b8a6', fillOpacity: 0.32, interactive: false }} />
 
         <MapEvents />
 
@@ -161,97 +170,103 @@ export default function WeatherMap({ sensorData }) {
 
       </MapContainer>
 
-      {/* Bottom Cards */}
+      {/* Alt kartlar: Overview kart diliyle aynı (başlık + gri alt başlık, büyük sayı, hap sekmeler) */}
       <div className="bottom-cards">
-        
+
         <motion.div className="glass-card pollution-card" {...cardIn(0)}>
-          <div className="card-header">
-            <h3>Solar Radiation Trend (W/m²){pollutionTab === 'REAL TIME' ? '' : ' · daily peak'}</h3>
-            <div className="tabs">
-              <span className={pollutionTab === 'REAL TIME' ? 'active' : ''} onClick={() => setPollutionTab('REAL TIME')}>REAL TIME</span>
-              <span className={pollutionTab === 'WEEKLY' ? 'active' : ''} onClick={() => setPollutionTab('WEEKLY')}>WEEKLY</span>
-              <span className={pollutionTab === 'MONTHLY' ? 'active' : ''} onClick={() => setPollutionTab('MONTHLY')}>MONTHLY</span>
+          <div className="ov-head">
+            <div>
+              <h3>Güneş ışınımı</h3>
+              <p className="ov-sub">Dış ortam · W/m²{pollutionTab === 'REAL TIME' ? '' : ' · günlük tepe'}</p>
+            </div>
+            <div className="wm-seg" role="group" aria-label="Zaman aralığı">
+              {[['REAL TIME', 'Anlık'], ['WEEKLY', 'Haftalık'], ['MONTHLY', 'Aylık']].map(([k, label]) => (
+                <button key={k} type="button" aria-pressed={pollutionTab === k} className={pollutionTab === k ? 'on' : ''} onClick={() => setPollutionTab(k)}>{label}</button>
+              ))}
             </div>
           </div>
-          <div className="chart-container" style={{height: '110px', marginTop: '10px'}}>
-            <Reveal k={pollutionTab + activePollutionData.length}>
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={activePollutionData}>
-                <defs>
-                  <linearGradient id="colorValue" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#f5b041" stopOpacity={0.6}/>
-                    <stop offset="95%" stopColor="#f5b041" stopOpacity={0}/>
-                  </linearGradient>
-                </defs>
-                <XAxis dataKey="time" axisLine={false} tickLine={false} tick={{fill: '#888', fontSize: 12}} />
-                <YAxis hide domain={['dataMin - 10', 'dataMax + 10']} />
-                <RechartsTooltip />
-                <Area isAnimationActive={false} type="monotone" dataKey="value" stroke="#f5b041" strokeWidth={3} fillOpacity={1} fill="url(#colorValue)" />
-              </AreaChart>
-            </ResponsiveContainer>
-            </Reveal>
+          <div className="wm-row">
+            <div className="ov-big"><b>{solar}</b><small>W/m² şu an</small></div>
+            <div className="chart-container wm-chart">
+              <Reveal k={pollutionTab + activePollutionData.length}>
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={activePollutionData} margin={{ top: 6, right: 6, left: 6, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="colorValue" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#f99a4c" stopOpacity={0.45}/>
+                      <stop offset="95%" stopColor="#f99a4c" stopOpacity={0}/>
+                    </linearGradient>
+                  </defs>
+                  <XAxis dataKey="time" axisLine={false} tickLine={false} tick={{fill: '#94a3b8', fontSize: 11}} minTickGap={24} />
+                  <YAxis hide domain={['dataMin - 10', 'dataMax + 10']} />
+                  <RechartsTooltip contentStyle={{ borderRadius: 10, border: 'none', boxShadow: '0 6px 20px #0f172a1f', fontSize: 12 }} formatter={(v) => [`${v} W/m²`, 'Işınım']} />
+                  <Area isAnimationActive={false} type="monotone" dataKey="value" stroke="#f47b2f" strokeWidth={2.5} fillOpacity={1} fill="url(#colorValue)" />
+                </AreaChart>
+              </ResponsiveContainer>
+              </Reveal>
+            </div>
           </div>
         </motion.div>
 
         <motion.div className="glass-card airflow-card" {...cardIn(1)}>
-          <h3>Air Flow Status</h3>
-          <div className="airflow-content">
-            <div className="wind-speed-display">
-              <span className="number"><CountUp value={windSpeed} /></span>
-              <span className="unit">km/hours</span>
+          <div className="ov-head" style={{ width: '100%' }}>
+            <div>
+              <h3>Rüzgâr</h3>
+              <p className="ov-sub">Dış ortam · yön ve hız</p>
             </div>
-            
-            <div className="compass-radar">
+          </div>
+          <div className="airflow-content">
+            <div className="ov-big wm-wind"><b><CountUp value={windSpeed} /></b><small>km/sa</small></div>
+
+            <div className="compass-radar" role="img" aria-label={`Rüzgâr yönü ${Math.round(windDir)} derece`}>
               <div className="compass-center">
-                <span className="icon">🍃</span>
-                <span className="val">{windSpeedNum > 0 ? (windSpeedNum / 3.6).toFixed(1) : '0.0'} m/s</span>
+                <span className="val">{windSpeedNum > 0 ? (windSpeedNum / 3.6).toFixed(1).replace('.', ',') : '0,0'}</span>
+                <span className="unit">m/s</span>
               </div>
-              <span className="dir n">N</span>
-              <span className="dir e">E</span>
-              <span className="dir s">S</span>
-              <span className="dir w">W</span>
+              <span className="dir n">K</span>
+              <span className="dir e">D</span>
+              <span className="dir s">G</span>
+              <span className="dir w">B</span>
               <span className="dot dot-ne"></span>
               <span className="dot dot-se"></span>
               <span className="dot dot-sw"></span>
               <span className="dot dot-nw"></span>
-              
+
               <motion.div className="wind-pointer" animate={{ rotate: windDir }} transition={{ type: 'spring', stiffness: 60, damping: 14 }} />
             </div>
           </div>
-          <div className="airflow-footer">
-            <span className="leaf-icon">🍃</span>
-            <div>
-              <strong>{weatherData?.wind_speed_kmh == null ? 'No Wind Data' : windSpeedNum >= 5 ? 'Air Movement Detected' : 'Calm Air'}</strong>
-              <p>{weatherData?.wind_speed_kmh == null ? 'Wind is not published by the data source' : windSpeedNum >= 5 ? `Outdoor wind at ${windSpeed} km/h` : 'Little outdoor air movement right now'}</p>
-            </div>
+          <div className={`ov-msg ${weatherData?.wind_speed_kmh == null ? 'none' : 'low'}`} style={{ width: '100%', boxSizing: 'border-box' }}>
+            <strong>{weatherData?.wind_speed_kmh == null ? 'Rüzgâr verisi yok' : windSpeedNum >= 5 ? 'Hava hareketi var' : 'Sakin hava'}</strong>
+            {weatherData?.wind_speed_kmh == null ? 'Veri kaynağı rüzgârı yayınlamıyor' : windSpeedNum >= 5 ? `Dış ortamda ${windSpeed.replace('.', ',')} km/sa rüzgâr` : 'Şu an dışarıda hava hareketi az'}
           </div>
         </motion.div>
 
         <motion.div className="glass-card carbon-card" {...cardIn(2)}>
-          <div className="card-header">
-            <h3>Dew Point Analysis · Outdoor</h3>
+          <div className="ov-head">
+            <div>
+              <h3>Çiy noktası</h3>
+              <p className="ov-sub">Dış ortam · son 24 saat</p>
+            </div>
             <div className="legend">
-              <span className="dot current"></span> Dew point
-              <span className="dot baseline"></span> Air temp
+              <span className="dot current"></span> Çiy noktası
+              <span className="dot baseline"></span> Hava
             </div>
           </div>
-          <div className="chart-container" style={{height: '70px', marginBottom: '8px'}}>
+          <div className="chart-container" style={{height: '72px'}}>
             <Reveal k={carbonData.length}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={carbonData}>
                 <YAxis hide domain={['auto', 'auto']} />
-                <Line isAnimationActive={false} type="monotone" dataKey="current" stroke="#4caf50" strokeWidth={3} dot={false} />
-                <Line isAnimationActive={false} type="monotone" dataKey="baseline" stroke="#3b82f6" strokeWidth={3} dot={false} />
+                <RechartsTooltip contentStyle={{ borderRadius: 10, border: 'none', boxShadow: '0 6px 20px #0f172a1f', fontSize: 12 }} formatter={(v, n) => [`${v} °C`, n === 'current' ? 'Çiy noktası' : 'Hava']} />
+                <Line isAnimationActive={false} type="monotone" dataKey="current" stroke="#10b981" strokeWidth={2.5} dot={false} />
+                <Line isAnimationActive={false} type="monotone" dataKey="baseline" stroke="#3b82f6" strokeWidth={2.5} dot={false} />
               </LineChart>
             </ResponsiveContainer>
             </Reveal>
           </div>
-          <div className="carbon-offset">
-            <div className="carbon-leaf">💧</div>
-            <div className="carbon-info">
-              <span className="label">Indoor Dew Point</span>
-              <span className="value"><CountUp value={dewPoint} /> °C</span>
-            </div>
+          <div className="ov-kpi dark wm-indoor">
+            <span>Sera içi çiy noktası</span>
+            <b><CountUp value={dewPoint} /><small>°C</small></b>
           </div>
         </motion.div>
 

@@ -1,13 +1,12 @@
 import { WS, API } from './api';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import Header from './components/layout/Header';
 import Overview from './components/pages/Overview';
-import Analytics from './components/pages/Analytics';
 import Monitoring from './components/pages/Monitoring';
-import SystemHealth from './components/pages/SystemHealth';
-
-import WeatherMap from './components/pages/WeatherMap';
-import DemoBar from './components/layout/DemoBar';
+// Yalnız sekmeye girilince açılan sayfalar ayrı dosyada yüklenir (WeatherMap leaflet'i de getiriyor)
+const Analytics = lazy(() => import('./components/pages/Analytics'));
+const SystemHealth = lazy(() => import('./components/pages/SystemHealth'));
+const WeatherMap = lazy(() => import('./components/pages/WeatherMap'));
 import { animate, stagger } from 'motion/react';
 
 function App() {
@@ -15,18 +14,6 @@ function App() {
   const [sensorData, setSensorData] = useState(null);
   const [aiRisk, setAiRisk] = useState(null);
   const [offline, setOffline] = useState(false);
-  const [demo, setDemo] = useState(false);
-  const [demoRows, setDemoRows] = useState(null);
-  const [demoI, setDemoI] = useState(0);
-
-  // Demo açıkken canlı veri (WebSocket dahil) state'te akmaya devam eder; yalnız gösterilen değerler tekrar satırından gelir
-  useEffect(() => {
-    if (!demo || demoRows) return;
-    fetch(`${API}/api/demo/replay`).then(r => r.json()).then(j => j.data && setDemoRows(j.data.rows.map(row => ({ ...row, leaf: j.data.leaf_time && row.time >= j.data.leaf_time ? j.data.leaf : null })))).catch(() => setDemo(false));
-  }, [demo, demoRows]);
-  const r = demo && demoRows ? demoRows[demoI] : null;
-  const shownSensor = r ? { ...sensorData, vpd: r.vpd, time: r.time } : sensorData;
-  const shownRisk = r ? { risk_probability: r.risk_probability, is_high_risk: r.alarm, priority: r.priority, advice: r.advice } : aiRisk;
 
   useEffect(() => {
     let ws = null;
@@ -69,7 +56,7 @@ function App() {
       try {
         const mlJson = await (await fetch(`${API}/api/ml/predict_today`)).json();
         if (mlJson.status === "success") {
-          setAiRisk({ risk_probability: mlJson.risk_probability, is_high_risk: mlJson.is_high_risk, priority: mlJson.priority });
+          setAiRisk({ risk_probability: mlJson.risk_probability, is_high_risk: mlJson.is_high_risk, priority: mlJson.priority, infection: mlJson.infection, advice: mlJson.advice }); // infection/advice Alerts kartında kullanılır
         }
       } catch (e) { /* risk paneli boş kalır, ana veri yine de gösterilir */ }
     };
@@ -119,20 +106,21 @@ function App() {
   }, [activeTab]);
 
   return (
-    <div className={`dashboard-layout ${activeTab === 'Weather' ? 'weather-active' : ''}`}>
+    <div className={`dashboard-layout ${activeTab === 'Weather' ? 'weather-active' : ''} ${activeTab === 'Monitoring' ? 'monitoring-active' : ''}`}>
       <Header activeTab={activeTab} onTabChange={setActiveTab} />
-      <DemoBar rows={demoRows} on={demo} onToggle={() => setDemo(d => !d)} i={demoI} setI={setDemoI} />
       {offline && <div style={{ background: '#fffbeb', color: '#b45309', border: '1px solid #fde68a', borderRadius: '12px', padding: '8px 16px', fontSize: '0.85rem', fontWeight: 600 }}>Sunucuya bağlanılıyor… (Docker açılıyorsa birkaç saniye sürebilir)</div>}
 
       <div style={{ display: activeTab === 'Overview' ? 'contents' : 'none' }}>
-        <Overview sensorData={shownSensor} aiRisk={shownRisk} />
+        <Overview sensorData={sensorData} aiRisk={aiRisk} active={activeTab === 'Overview'} />
       </div>
-      {activeTab === 'Weather' && <WeatherMap sensorData={sensorData} />}
-      {activeTab === 'Analytics' && <Analytics />}
+      <Suspense fallback={null}>
+        {activeTab === 'Weather' && <WeatherMap sensorData={sensorData} />}
+        {activeTab === 'Analytics' && <Analytics />}
+        {activeTab === 'System Health' && <SystemHealth sensorData={sensorData} />}
+      </Suspense>
       <div style={{ display: activeTab === 'Monitoring' ? 'contents' : 'none' }}>
         <Monitoring active={activeTab === 'Monitoring'} />
       </div>
-      {activeTab === 'System Health' && <SystemHealth sensorData={sensorData} />}
     </div>
   );
 }

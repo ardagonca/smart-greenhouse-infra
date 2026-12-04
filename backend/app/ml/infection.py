@@ -76,8 +76,8 @@ def _selftest():
 
 if __name__ == "__main__":
     _selftest()
-    from app.ml.forecast import load
-    days = daily(load())
+    from app.ml.forecast import forecaster
+    days = daily(forecaster.load())
     fav = [x["date"] for x in days if x["favorable"]]
     print(f"{len(days)} gün | koşulun oluştuğu gün: {len(fav)} {fav[:10]}")
     print(f"nemin >= %{WET_RH:.0f} olduğu gün: {sum(x['wet_hours'] > 0 for x in days)} | "

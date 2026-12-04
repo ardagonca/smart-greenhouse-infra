@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import ModelComparison from '../monitoring/ModelComparison';
 import './SystemHealth.css';
+import '../overview/OverviewCards.css';
 
 const POLL_MS = 60000;
 
@@ -159,6 +160,7 @@ export default function SystemHealth({ sensorData }) {
   const items = ROWS.map(([k, name]) => ({ k, name, ...(res?.[k] || { state: 'load' }) }));
   const bad = items.filter((i) => i.state === 'bad');
   const warn = items.filter((i) => i.state === 'warn');
+  const okCount = items.filter((i) => i.state === 'ok').length;
   const overall = !res ? 'load' : bad.length ? 'bad' : warn.length ? 'warn' : 'ok';
   const parts = [];
   if (bad.length) parts.push(`${bad.length} bileşende sorun var`);
@@ -194,6 +196,10 @@ export default function SystemHealth({ sensorData }) {
             </motion.div>
           </AnimatePresence>
         </div>
+        <div className="ov-kpi dark sh-count">
+          <span>Çalışan bileşen</span>
+          <b>{res ? okCount : '--'}<small>/ {ROWS.length}</small></b>
+        </div>
         <div className="sh-hero-side">
           <button type="button" className="sh-btn" onClick={() => { if (!busy) check(); }} aria-disabled={busy} aria-busy={busy}>
             {busy && <span className="sh-spin" aria-hidden="true" />}
@@ -215,28 +221,30 @@ export default function SystemHealth({ sensorData }) {
             key={i.k} className={`sh-row sh-${i.state}`}
             variants={{ hidden: { opacity: 0, y: dy }, show: { opacity: 1, y: 0, transition: { duration: dur } } }}
           >
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={i.state} className="sh-status"
-                initial={{ opacity: 0, y: dy }} animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }} transition={{ duration: dur }}
-              >
-                <span className="sh-dot" aria-hidden="true">{STATE[i.state].icon}</span>
-                <span>{STATE[i.state].label}</span>
-              </motion.div>
-            </AnimatePresence>
+            <div className="sh-card-top">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={i.state} className="sh-status"
+                  initial={{ opacity: 0, y: dy }} animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }} transition={{ duration: dur }}
+                >
+                  <span className="sh-dot" aria-hidden="true">{STATE[i.state].icon}</span>
+                  <span>{STATE[i.state].label}</span>
+                </motion.div>
+              </AnimatePresence>
+              <div className="sh-when">
+                {i.since && !isNaN(i.since) ? (
+                  <>
+                    <span className="sh-when-v">{ageText(i.since, now)}</span>
+                    <span className="sh-muted">{i.sinceLabel || 'Son veri'}</span>
+                  </>
+                ) : <span className="sh-muted">Zaman bilgisi yok</span>}
+              </div>
+            </div>
             <div className="sh-body">
               <h3>{i.name}</h3>
               <p>{i.detail || 'Yanıt bekleniyor.'}</p>
               {i.action && <p className="sh-action"><strong>Ne yapmalı:</strong> {i.action}</p>}
-            </div>
-            <div className="sh-when">
-              {i.since && !isNaN(i.since) ? (
-                <>
-                  <span className="sh-when-v">{ageText(i.since, now)}</span>
-                  <span className="sh-muted">{i.sinceLabel || 'Son veri'}</span>
-                </>
-              ) : <span className="sh-muted">Zaman bilgisi yok</span>}
             </div>
           </motion.article>
         ))}

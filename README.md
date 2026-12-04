@@ -140,6 +140,18 @@ Aynı fotoğrafın kopyaları (döndürme, kırpma, gürültü) tek grupta tutul
 - **Erken uyarı süresi kısa:** Ölçülen VPD'nin eşiğin altına indiği 155 olayda histerezisli alarmın medyan erkenliği 0 saattir; olayların %37'sinde en az 1 saat önce uyarır. Histerezis yanlış alarmı azaltırken erkenliği de azaltır.
 - **Görüntü verisi az ve karışık kaynaklı:** Bakteriyel (16 grup) ve diğer mantar (27 grup) sınıfları zayıftır (F1 0,49 ve 0,16). Sağlıklı ve hastalıklı fotoğraflar farklı kaynaklardan geldiği için model kısmen çekim tarzını öğrenmiş olabilir. Solgunluk ve besin eksikliği eğitimde yoktur.
 - **Verdify serasında enfeksiyon koşulu hiç oluşmadı:** Nisan–Kasım 2026 arasındaki 223 günde saatlik ortalama nem hiç %90'a ulaşmadı (en yüksek %86,5; günlük en yüksek değerin medyanı %75,2), dolayısıyla mildiyö kuralı hiçbir gün tetiklenmedi. İklimi sıkı kontrol edilen bu serada 0,8 kPa VPD alarmı enfeksiyon koşulundan önce gelen bir ara uyarıdır. Kuralın gerçek tetiklenme davranışı ancak kabin verisiyle (ve tercihen yaprak ıslaklığı sensörüyle) ölçülebilir. Saatlik ortalama, kısa süreli nem tepelerini de düzleştirir.
+- **Veri kaynağı orkide serası, kurallar marul için:** Verdify serası, kabin kurulana kadar kullanılan vekil veri kaynağıdır ve Vanda orkide yetiştirir. Bu yüzden şu parçalar orkide serasını yansıtır:
+  - ölçülen tüm iklim verisi,
+  - Verdify'ın bölge ve sıcaklık hedefleri (arayüzde "Verdify hedefi" olarak geçer),
+  - bu veriyle eğitilen 6 saatlik VPD tahmin modeli.
+
+  Şu parçalar ise projenin hedef bitkisi olan marul için seçilmiştir:
+  - 0,8 kPa alarm eşiği ve 0,8–1,2 kPa referans aralığı (arayüzde "referans (marul)"),
+  - mildiyö kuralı (BREMCAST, *Bremia lactucae*),
+  - görüntü modeli.
+
+  Orkide genelde yüksek nemde yetiştirildiğinden düşük VPD o serada olağan bir işletme durumudur. Kasım'daki sık alarmın bir kısmı bu uyumsuzluktan kaynaklanıyor olabilir. Eşikler bilerek orkideye göre değiştirilmedi; kabin verisiyle marulda yeniden ölçülmelidir.
+- **Görüntü modeli için orkide verisi yok:** Orkide yaprak hastalığı için açık lisanslı ve yeterli büyüklükte bir veri seti bulunamadı (Aralık 2026 taraması: Kaggle, Zenodo, Mendeley, Roboflow). Bulunan setler birkaç yüz görüntülük, çoğunlukla Phalaenopsis ve nesne tespiti biçiminde. 1.888 görüntülük Phalaenopsis virüs seti (Tsai vd., 2022, Frontiers in Plant Science) ise yayımlanmamış. Bu yüzden yaprak sonucu orkide serasının iklim alarmıyla yalnız yöntem gösterimi olarak birleştirilir.
 - **Gerçek kabin verisi henüz yok:** Tüm sonuçlar başka bir seranın verisi ve açık fotoğraf setleriyle elde edildi; kabin kurulduğunda yeniden ölçülmelidir.
 
 ## Veri kaynakları ve lisanslar
