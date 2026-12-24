@@ -20,6 +20,7 @@ TZ = "Europe/Amsterdam"
 EXP, TEAM = 1, "cva"  # oynatılan bölme: kış deneyinin en nemlisi; tahmin modeli bu deneyi eğitimde görmez (forecast.TRAIN_EXP)
 WARMUP_D = 14  # oynatma kaydın 14. gününden başlar: geçmiş grafikleri en az iki hafta dolu olsun
 ANCHOR = pd.Timestamp("2026-12-24")  # döngünün başladığı gün
+MAX_D = 43  # dikimden hasada gün sayısı: geçmiş grafiklerinin en uzun aralığı
 PIPE_ON = 5  # °C: ısıtma borusu havadan bu kadar sıcaksa ısıtma çalışıyor sayılır (kayıtta ayrı ısıtıcı durumu yok)
 VENT_ON = 1  # %: pencere açıklığı
 EQUIP = {"heat": "Isıtma borusu", "vent": "Havalandırma pencereleri", "screen": "Enerji perdesi"}
@@ -151,16 +152,16 @@ class LettuceReplay:
                 "raining": bool(r.rain), "solar_irradiance_w_m2": _r(r.solar, 0)}
 
     def solar_trend(self, rng):
-        """day: son 24 saat saatlik ortalama; week/month: günlük tepe değeri (ortalama geceyi de içerdiği için düz çizgi çıkıyordu)."""
+        """day: son 24 saat saatlik ortalama; week: son 7 tam gün, all: dikimden beri, günlük tepe değeri (ortalama geceyi de içerdiği için düz çizgi çıkıyordu)."""
         s = self._weather()["solar"].dropna()
-        if rng in ("week", "month"):
-            d = s[s.index < self._now().normalize()].resample("D").max().tail(7 if rng == "week" else 30)
-            return [{"time": i.strftime("%m-%d"), "value": _r(v)} for i, v in d.items()]
-        return [{"time": i.strftime("%H:%M"), "value": _r(v)} for i, v in s.resample("h").mean().dropna().tail(24).items()]
+        if rng in ("week", "all"):
+            d = s[harvests()[EXP, TEAM]["planted"]:self._now().normalize() - pd.Timedelta("1min")].resample("D").max().tail(7 if rng == "week" else MAX_D)
+            return [{"time": i.strftime("%Y-%m-%d"), "value": _r(v)} for i, v in d.items()]
+        return [{"time": i.isoformat(), "value": _r(v)} for i, v in s.resample("h").mean().dropna().tail(24).items()]
 
     def dew_trend(self):
         d = self._weather()[["temp", "hum"]].resample("h").mean().dropna().tail(24)
-        return [{"name": i.strftime("%H:%M"), "current": _r(dew_c(r.temp, r.hum)), "baseline": _r(r.temp)} for i, r in d.iterrows()]
+        return [{"time": i.isoformat(), "current": _r(dew_c(r.temp, r.hum)), "baseline": _r(r.temp)} for i, r in d.iterrows()]
 
     # ---------- Monitoring ----------
     @staticmethod
@@ -180,18 +181,18 @@ class LettuceReplay:
                 for t, r in d.dropna().iterrows()]
 
     def monitoring_charts(self, days=7):
-        days = max(1, min(int(days), 30))
+        days = max(1, min(int(days), MAX_D))
         d = self._past()
         h = d["vpd"].resample("h").mean().dropna().tail(days * 24)
         bins = (h / 0.1).apply(math.floor).div(10).round(1).value_counts().sort_index()
         rt = self._on(d).resample("D").sum().tail(days) * 5
         heat = d["vpd"].resample("h").mean().dropna().tail(max(days, 14) * 24)
         z = pd.DataFrame({k: self._past(k)["temp"].resample("h").mean().tail(24) for k in ZONES})
-        return {"days": days, "vpd_histogram": [{"bin": float(b), "hours": int(n)} for b, n in bins.items()],
-                "runtime_daily": [{"day": t.strftime("%m-%d"), **{k: int(v) for k, v in r.items()}} for t, r in rt.iterrows()],
+        return {"days": days, "vpd_period": [h.index[0].isoformat(), h.index[-1].isoformat()], "vpd_histogram": [{"bin": float(b), "hours": int(n)} for b, n in bins.items()],
+                "runtime_daily": [{"day": t.strftime("%Y-%m-%d"), **{k: int(v) for k, v in r.items()}} for t, r in rt.iterrows()],
                 "equipment": EQUIP, "zones": ZONES,
-                "zones_24h": [{"time": t.strftime("%H:%M"), **{k: _r(v) for k, v in r.items()}} for t, r in z.iterrows()],
-                "vpd_heatmap": [{"day": t.strftime("%m-%d"), "hour": t.hour, "vpd": _r(v, 2)} for t, v in heat.items()], "timezone": TZ}
+                "zones_24h": [{"time": t.isoformat(), **{k: _r(v) for k, v in r.items()}} for t, r in z.iterrows()],
+                "vpd_heatmap": [{"day": t.strftime("%Y-%m-%d"), "hour": t.hour, "vpd": _r(v, 2)} for t, v in heat.items()], "timezone": TZ}
 
     def _events(self, limit=10):
         """Ekipmanın açılıp kapandığı anlar, yeniden eskiye."""
@@ -229,6 +230,9 @@ def _selftest():
     assert lettuce.daily_average(i["first_day"]) and lettuce.daily_average(i["last_day"]) and not lettuce.daily_average("2022-03-18")
     today = str(lettuce._now().date())
     assert lettuce.window(today).index[-1].tz_localize(None) < lettuce._now(), "bugün seçilince gelecek sızmamalı"
+    assert lettuce.info()["crop"]["days_total"] == MAX_D
+    assert lettuce.historical(MAX_D * 24)[0]["time"][:10] == i["first_day"] == lettuce.solar_trend("all")[0]["time"]
+    assert len(lettuce.solar_trend("week")) == 7 and lettuce.solar_trend("week")[-1]["time"] < today, "yarım gün tepe değeri sayılmasın"
     r = climate()[EXP, TEAM].dropna(subset=["vpd"]).iloc[1000]
     assert abs(rh_from(r.temp, r.vpd) - r.hum) < 0.1
     assert len(harvests()) == 12 and all(len(season(*k)) > 5000 for k in harvests())
