@@ -148,7 +148,7 @@ def api_ml_alarm_curve():  # alarm_curve.py: alarm eşiği seçimi
     return _ml_json("alarm_curve.json")
 
 
-# --- Ölçümler: marul serası kaydı, bugünün saatine kaydırılmış ---
+# --- Ölçümler: marul serası kaydı, gerçek tarihleriyle ---
 @app.get("/api/analytics/historical")
 async def api_historical_data(hours: int = 24):
     return await _thread(lettuce.historical, max(1, min(hours, 720)))  # en fazla 30 gün

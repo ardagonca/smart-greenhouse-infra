@@ -95,7 +95,7 @@ export default function MonitoringCharts({ active = true, refreshKey = 0 }) {
     <div className="mc-head">
       <div>
         <h3>Geçmiş veriler</h3>
-        <p>Marul serası kaydı (2022), bugünün tarihine kaydırılmış; saatler sera saatidir.</p>
+        <p>Marul serası kaydı (2022); saatler sera saatidir.</p>
       </div>
       {category !== 'climate' ? <div className="mc-seg" role="group" aria-label="Zaman aralığı">
         {[7, 14, 30].map(n => (

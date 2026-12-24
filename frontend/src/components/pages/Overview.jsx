@@ -1,4 +1,4 @@
-import { API, seraToday } from '../../api';
+import { API } from '../../api';
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import CurrentConditions from '../overview/CurrentConditions';
 import Alerts from '../overview/Alerts';
@@ -9,10 +9,12 @@ import ClimateTrends from '../overview/ClimateTrends';
 import '../overview/OverviewCards.css';
 
 export default function Overview({ sensorData, aiRisk, active = true }) {
-  const [selectedDate, setSelectedDate] = useState(seraToday);
+  const [picked, setSelectedDate] = useState(null); // null: kaydın şu an oynatılan günü
   const [historicalData, setHistoricalData] = useState(null);
 
-  const isToday = selectedDate === seraToday();
+  const today = sensorData?.time?.slice(0, 10);
+  const selectedDate = picked ?? today;
+  const isToday = selectedDate === today;
 
   useEffect(() => {
     // İki istek paralel döner; ikisi de birleştirir (biri diğerini silmesin), eski tarihin geç yanıtı yok sayılır
@@ -63,7 +65,7 @@ export default function Overview({ sensorData, aiRisk, active = true }) {
     <main className="dashboard-grid">
       {/* LEFT COLUMN */}
       <div className="left-col">
-        <CurrentConditions sensorData={activeData} selectedDate={selectedDate} />
+        <CurrentConditions sensorData={activeData} isToday={isToday} />
         <Alerts aiRisk={activeAiRisk} />
       </div>
 
@@ -75,7 +77,7 @@ export default function Overview({ sensorData, aiRisk, active = true }) {
       {/* RIGHT COLUMN */}
       <div className="right-col" style={{display: 'flex', flexDirection: 'column', gap: '24px'}}>
         <div style={{display: 'flex', flexDirection: 'column'}}>
-          <GrowthMetrics sensorData={activeData} selectedDate={selectedDate} setSelectedDate={setSelectedDate} />
+          <GrowthMetrics isToday={isToday} sensorData={activeData} selectedDate={selectedDate} setSelectedDate={setSelectedDate} />
         </div>
         <ClimateTrends selectedDate={selectedDate} />
       </div>

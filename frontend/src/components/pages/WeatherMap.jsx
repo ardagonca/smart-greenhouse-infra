@@ -207,7 +207,7 @@ export default function WeatherMap({ sensorData }) {
           <div className="ov-head" style={{ width: '100%' }}>
             <div>
               <h3>Rüzgâr</h3>
-              <p className="ov-sub">Dış ortam · {weatherData?.recorded ? `kayıt ${recordedText(weatherData.recorded)}` : 'yön ve hız'}</p>
+              <p className="ov-sub">Dış ortam · {weatherData?.time ? `kayıt ${recordedText(weatherData.time)}` : 'yön ve hız'}</p>
             </div>
           </div>
           <div className="airflow-content">
