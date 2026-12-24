@@ -10,8 +10,8 @@ const rng = (c) => (c ? `${f(c[0])}–${f(c[1])}` : '');
 const NOTE = {
   persistence: 'Son ölçümü olduğu gibi tekrarlar (taban çizgisi)',
   'saatlik klimatoloji': 'Günün saatine göre ortalama (taban çizgisi)',
-  GBM: 'Canlı sistemde kullanılan model',
-  'CNN-LSTM': 'Derin öğrenme alternatifi',
+  GBM: 'Ağaç tabanlı alternatif (önceki model)',
+  'CNN-LSTM': 'Sistemde kullanılan model',
 };
 
 function AlarmCurve() {
@@ -100,8 +100,8 @@ export default function ModelComparison() {
         </p>
       )}
       <p className="cmp-note">
-        Başka serada (Verdify, orkide ağırlıklı, {d.external.samples} saat; eğitimde yok): GBM MAE {f(d.external.GBM.MAE)}, son ölçümü tekrarlama {f(d.external.persistence.MAE)}.
-        {d.external.GBM.MAE < d.external.persistence.MAE ? ' Model orada da işe yarıyor.' : ' Model orada taban çizgisini geçemiyor: yeni bir serada kendi verisiyle yeniden eğitilmeli.'}
+        Başka serada (Verdify, orkide ağırlıklı, {d.external.samples} saat; eğitimde yok): sistemdeki modelin MAE değeri {f(d.external.model.MAE)}, son ölçümü tekrarlama {f(d.external.persistence.MAE)}.
+        {d.external.model.MAE < d.external.persistence.MAE ? ' Model orada da taban çizgisini geçiyor.' : ' Model orada taban çizgisini geçemiyor: yeni bir serada kendi verisiyle yeniden eğitilmeli.'}
       </p>
       <AlarmCurve />
     </section>

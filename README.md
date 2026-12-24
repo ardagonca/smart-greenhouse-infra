@@ -11,7 +11,7 @@ Kabin ve sensör düğümleri kurulana kadar sistem, gerçek bir marul serasın�
 ```
 Marul serası kaydı (app/ml/lettuce_*.csv.gz) ──────────────────────► FastAPI ─► Supabase (yaprak sonuçları, profil)
                                                                       │
-                                                                      ├─ VPD tahmini (GBM) + histerezisli alarm
+                                                                      ├─ VPD tahmini (CNN-LSTM) + histerezisli alarm
 Yaprak fotoğrafı (arayüzden) ─────────────────────────────────────────├─ Görüntü modeli (ConvNeXt-Tiny, ONNX)
                                                                       ├─ Karar düzeyinde birleştirme (öncelik)
                                                                       └─ REST + WebSocket ─► React/Electron arayüz
@@ -29,8 +29,8 @@ Verdify saatlik arşiv ─► publisher ─► MQTT ─► bridge ─► FastAPI
 
 ## Karar mantığı
 
-1. **Tahmin:** Son 24 saatin sıcaklık, nem ve VPD'sinden sonraki 6 saatin ortalama VPD'si tahmin edilir (gradyan artırmalı ağaçlar, GBM).
-2. **Alarm (kural tabanlı):** Tahmin **2 ardışık saat** 0,45 kPa'nın altındaysa alarm açılır; tahmin 0,55 kPa'yı geçince kapanır (histerezis, kısa dalgalanmalarda alarm üretmez).
+1. **Tahmin:** Son 24 saatin sıcaklık, nem ve VPD'sinden sonraki 6 saatin ortalama VPD'si tahmin edilir (CNN-LSTM, 3 modelin ortalaması; ONNX ile çalışır).
+2. **Alarm (kural tabanlı):** Tahmin **2 ardışık saat** 0,40 kPa'nın altındaysa alarm açılır; tahmin 0,50 kPa'yı geçince kapanır (histerezis, kısa dalgalanmalarda alarm üretmez).
 3. **Görüntü:** Yüklenen marul yaprağı fotoğrafı 5 sınıfa ayrılır (sağlıklı, mildiyö, diğer mantar, bakteriyel, viral). Güven 0,7'nin altındaysa "Emin değilim" denir. Sonuç veritabanına yazılır (`leaf_diagnosis`).
 4. **Birleştirme:** Alarm açıkken son 24 saatteki güvenilir yaprak sonucunda neme bağlı hastalık olasılığı ≥ 0,5 ise öncelik **yüksek** olur. Alarm kararını görüntü vermez, yalnız önceliği değiştirir.
 5. **Mildiyö enfeksiyon koşulu** (`app/ml/infection.py`): BREMCAST'ten uyarlanan kural. Gün doğumundan sonra en az 3 saat yaprak ıslak kalmışsa, bu sürede ortalama sıcaklık ≤ 20 °C ve sonraki 4 saatte ≤ 22 °C ise koşul oluşmuş sayılır (Kushalappa 2001; Wu ve ark. 2002, *Phytopathology* 92:631). Yaprak ıslaklığı sensörü olmadığı için nemin ≥ %90 olduğu saat ıslak kabul edilir. VPD alarmı riskin yaklaştığını, bu kural ise enfeksiyon için gereken koşulun gerçekleştiğini söyler.
@@ -48,7 +48,7 @@ cd frontend && npm install && npm run dev   # Electron penceresi açılır (Dock
 Değerlendirme ve simülasyon (API konteyneri içinde):
 
 ```bash
-docker exec greenhouse_api python -m app.ml.forecast       # tahmin modelini yeniden eğitir -> app/ml/forecast_gbm.joblib
+docker exec greenhouse_api python -m app.ml.forecast       # tahmin modelini yeniden eğitir -> app/ml/forecast_cnn.onnx
 docker exec greenhouse_api python eval_models.py          # deney dışarıda bırakarak değerlendirme + Verdify -> app/ml/eval_results.json
 docker exec greenhouse_api python alarm_curve.py          # alarm eşiği seçimi -> app/ml/alarm_curve.json
 docker exec greenhouse_api python -m app.ml.infection     # mildiyö kuralının 12 bölmedeki özeti
@@ -69,13 +69,13 @@ Görüntü modeli GPU'lu bir ortamda eğitilir: `backend/ml_vision/lettuce_data.
 
 | Model | MAE (kPa) | PR-AUC | MCC |
 |---|---|---|---|
-| Persistence (taban) | 0,222 [0,195–0,248] | 0,580 | 0,415 |
-| Saatlik klimatoloji (taban) | 0,227 [0,211–0,243] | 0,505 | 0,305 |
-| **GBM (sistemde kullanılan)** | 0,149 [0,143–0,156] | 0,708 | 0,517 |
-| CNN-LSTM | 0,126 [0,122–0,131] | 0,798 | 0,620 |
+| Persistence (taban) | 0,222 [0,195–0,248] | 0,499 | 0,387 |
+| Saatlik klimatoloji (taban) | 0,227 [0,211–0,243] | 0,383 | 0,129 |
+| GBM | 0,149 [0,143–0,156] | 0,600 | 0,426 |
+| **CNN-LSTM (sistemde kullanılan)** | 0,126 [0,122–0,131] | 0,719 | 0,559 |
 
-- GBM iki taban modeli de geçer. CNN-LSTM, GBM'den üç ölçüde de anlamlı olarak daha iyidir; sisteme henüz alınmadı.
-- **Başka serada sınama:** Yalnız marulla eğitilen model, hiç görmediği Verdify serasında (Colorado, 11.231 saat) taban çizgisini geçemedi: MAE 0,237, persistence 0,222. Model yeni bir seraya olduğu gibi taşınamaz; kabin verisiyle yeniden eğitilmelidir.
+- CNN-LSTM, GBM'den üç ölçüde de anlamlı olarak daha iyidir (eşli bootstrap; MAE farkı −0,023 [−0,027; −0,019]). PR-AUC ve MCC, 0,40 kPa eşiğine göredir.
+- **Başka serada sınama:** Yalnız marulla eğitilen model, hiç görmediği Verdify serasında (Colorado, 11.231 saat) persistence'ı geçer: MAE 0,191'e karşı 0,222. Hata marul serasındakinin yaklaşık 1,5 katıdır; kabin verisiyle yeniden eğitilmelidir.
 - Arayüzde oynatılan 1. deney, sistemdeki modelin eğitiminde yoktur (yalnız 2. deneyle eğitildi).
 
 ### Alarm eşiği (`alarm_curve.py`)
@@ -84,12 +84,15 @@ Olay: en az 3 ardışık saat nem ≥ %90. Seçim kuralı: 2. deneyde olayların
 
 | Kural | Deney | Yakalanan | En az 1 sa önce | Yanlış alarm / bölme / hafta | Alarmın açık kaldığı süre |
 |---|---|---|---|---|---|
-| **Tahmin < 0,45 kPa** | 2 (seçim, 43 olay) | %91 | %77 | 4,3 | %23 |
-| | 1 (40 olay) | %100 | %80 | 5,8 | %35 |
+| **CNN-LSTM tahmini < 0,40 kPa** | 2 (seçim, 43 olay) | %95 | %81 | 3,0 | %20 |
+| | 1 (40 olay) | %98 | %65 | 4,6 | %24 |
+| GBM tahmini < 0,45 kPa (önceki) | 2 (seçim) | %91 | %77 | 4,3 | %23 |
+| | 1 | %100 | %80 | 5,8 | %35 |
 | Anlık VPD < 0,20 kPa, tahminsiz | 2 (seçim) | %98 | %5 | 0,6 | %6 |
 | | 1 | %100 | %3 | 0,5 | %6 |
 
-- Tahminin tek kazancı **erkenliktir**, bedeli yaklaşık 10 kat yanlış alarmdır: alarm neredeyse her gece açılır.
+- Tahminin tek kazancı **erkenliktir**, bedeli 5–9 kat yanlış alarmdır: alarm çoğu gece açılır.
+- CNN-LSTM'e geçiş, aynı seçim kuralıyla yanlış alarmı seçim deneyinde %30, 1. deneyde %22 azalttı. Karşılığında 1. deneyde 40 olaydan biri kaçtı ve erken uyarı payı %80'den %65'e düştü.
 - Seçim kuralı, iki deneyin eşik tabloları keşif amacıyla görüldükten sonra yazıldı; 1. deney bu yüzden tam anlamıyla kilitli test sayılmaz.
 
 ### Mildiyö kuralı marul kaydında (`app/ml/infection.py`)
@@ -112,7 +115,7 @@ Aynı fotoğrafın kopyaları (döndürme, kırpma, gürültü) tek grupta tutul
 
 ## Sınırlılıklar
 
-- **Yanlış alarm çok:** Seçilen eşikte bölme başına haftada 4–6 yanlış alarm vardır (yukarıdaki tablo).
+- **Yanlış alarm çok:** Seçilen eşikte bölme başına haftada 3–5 yanlış alarm vardır (yukarıdaki tablo).
 - **Alarm nemi öngörür, hastalığı değil:** Kayıtta mildiyö gözlemi yok. Hasatta görülen Botrytis ile nemli saat sayısı arasında açık bir ilişki de bulunamadı (12 bölme; en çok Botrytis, yalnız 15 nemli saati olan bölmede). 2. deneyde Botrytis sütununun çoğu boştur; boşluğun "yok" mu "bakılmadı" mı olduğu belirsizdir.
 - **Lamba durumu kullanılamadı:** Kayıttaki lamba sütunu, ışık ölçümü sıfırken de %100 yazdığı için alınmadı. Isıtma durumu boru sıcaklığından çıkarılır.
 - **Görüntü verisi az ve karışık kaynaklı:** Bakteriyel (16 grup) ve diğer mantar (27 grup) sınıfları zayıftır (F1 0,49 ve 0,16). Sağlıklı ve hastalıklı fotoğraflar farklı kaynaklardan geldiği için model kısmen çekim tarzını öğrenmiş olabilir. Solgunluk ve besin eksikliği eğitimde yoktur.
@@ -136,7 +139,7 @@ Ham fotoğraflar depoda tutulmaz; indirme ve işleme betikleri `backend/ml_visio
 ```
 backend/
   app/            FastAPI (main.py), veritabanı (db.py), marul kaydı (lettuce.py), Verdify arşivi (public_data.py), görüntü (vision.py)
-  app/ml/         tahmin modeli (forecast.py), lezyon analizi (lesion.py), eğitilmiş modeller ve sonuç dosyaları
+  app/ml/         tahmin modeli (forecast.py, eğitim: cnn_lstm.py), lezyon analizi (lesion.py), eğitilmiş modeller ve sonuç dosyaları
   ingest/         MQTT publisher ve bridge
   ml_vision/      görüntü veri hazırlığı, eğitim ve karşılaştırma betikleri
   lettuce_data.py marul kaydını indirip hazırlar

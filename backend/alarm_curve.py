@@ -4,14 +4,14 @@
 Olay: en az 3 ardışık saat nem >= %90. Alarm: K_ON ardışık saat tahmin < eşik ile açılır, tahmin > eşik + 0,1 olunca kapanır.
 Yanlış alarm: açıkken ya da kapandıktan sonraki 6 saatte hiç olay görülmeyen alarm bloğu.
 Seçim kuralı: 2. deneyde olayların en az %90'ını yakalayan EN KÜÇÜK eşik. 1. deney yalnız sonucu raporlamak için kullanılır.
-Tahminler hep diğer deneyle eğitilmiş modelden gelir. Aynı kural, tahmin yerine o anki VPD ile de çalıştırılır (karşılaştırma).
+Tahminler hep diğer deneyle eğitilmiş modelden gelir. Aynı kural, karşılaştırma için GBM tahminiyle ve o anki VPD ile de çalıştırılır.
 """
 import json
 import os
 
 import numpy as np
 
-from app.ml.forecast import HOR, K_ON, THR, alarm_series, blocks, dataset, fit, tab
+from app.ml.forecast import HOR, K_ON, THR, alarm_series, blocks, dataset, stack
 
 RH, MIN_H, CATCH = 90, 3, 0.9
 GRID = [round(0.05 * i, 2) for i in range(3, 17)]  # 0.15 .. 0.80 kPa
@@ -42,23 +42,24 @@ def curve_of(val, test):
 
 
 def main():
+    from app.ml.cnn_lstm import fit
+    from eval_models import fit_gbm, tab
     data = {e: list(dataset(e).values()) for e in (1, 2)}
-    pred, now = {}, {}
+    pred, gbm, now = {}, {}, {}
     for test, train in ((1, 2), (2, 1)):
-        m = fit([a[:3] for a in data[train]])
-        pred[test], now[test] = [], []
-        for X, _, t, _ in data[test]:
-            pred[test].append((m.predict(tab(X, t)), X[:, -1, 1], t))
-            now[test].append((X[:, -1, 2], X[:, -1, 1], t))
-    curve, base = curve_of(pred[2], pred[1]), select(curve_of(now[2], now[1]))
-    sel = select(curve)
+        m, g = fit(*stack(data[train])), fit_gbm([a[:3] for a in data[train]])
+        with_hum = lambda f: [(f(X, t), X[:, -1, 1], t) for X, _, t, _ in data[test]]
+        pred[test], gbm[test] = with_hum(lambda X, t: m.predict(X)), with_hum(lambda X, t: g.predict(tab(X, t)))
+        now[test] = with_hum(lambda X, t: X[:, -1, 2])
+    curve = curve_of(pred[2], pred[1])
+    sel, base, old = select(curve), select(curve_of(now[2], now[1])), select(curve_of(gbm[2], gbm[1]))
     for c in curve:
         print(c)
-    print("seçilen:", sel, "\nanlık VPD ile aynı kural:", base)
+    print("seçilen:", sel, "\naynı kural, GBM:", old, "\naynı kural, anlık VPD:", base)
     if sel["thr"] != THR:
         print(f"UYARI: canlı eşik {THR}, seçilen {sel['thr']} (app/ml/forecast.py)")
     out = {"event": f"en az {MIN_H} saat nem ≥ %{RH}", "rule": f"2. deneyde olayların en az %{CATCH * 100:.0f}'ını yakalayan en küçük eşik",
-           "k_on": K_ON, "curve": curve, "selected": sel, "instant": base}
+           "k_on": K_ON, "curve": curve, "selected": sel, "instant": base, "gbm": old}
     with open(os.path.join("app", "ml", "alarm_curve.json"), "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
 

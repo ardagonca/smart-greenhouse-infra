@@ -2,7 +2,7 @@
     docker exec greenhouse_api python simulate.py --leaf /tmp/leaf.jpg      -> sim.json + zaman çizelgesi
     python simulate.py --plot sim.json                                     -> sim.png (matplotlib gereken bir ortamda)
 
-Her saat: son 24 saat -> canlı GBM ile 6 saat sonrası VPD -> histerezisli alarm (forecast.THR / OFF).
+Her saat: son 24 saat -> canlı model (CNN-LSTM) ile 6 saat sonrası VPD -> histerezisli alarm (forecast.THR / OFF).
 Oynatılan bölme 1. deneydendir; canlı model yalnız 2. deneyle eğitildi, yani bu dönemi hiç görmedi.
 Senaryo: alarm ilk açıldıktan 1 saat sonra üretici bir yaprak fotoğrafı yükler; karar katmanı önceliği hesaplar.
 """
@@ -37,12 +37,12 @@ def simulate(leaf_path):
     from app.alarms import alarm_priority
     from app.vision import leaf_diagnoser
     from app.lettuce import EXP, TEAM
-    from app.ml.forecast import HOR, OFF, THR, TRAIN_EXP, WIN, alarm_series, dataset, forecaster, tab
+    from app.ml.forecast import HOR, OFF, THR, TRAIN_EXP, WIN, alarm_series, dataset, forecaster
 
     X, y, times, df = dataset(EXP)[TEAM]
     w = pick_episode(df["vpd"], THR)
     te = np.where((times >= w[0]) & (times <= w[1]))[0]
-    pred = forecaster.bundle["model"].predict(tab(X, times))
+    pred = forecaster.predict_x(X)
     alarm = alarm_series(pred, times)[te]
     pred, vpd_now = pred[te], X[te, -1, 2]
 
@@ -101,7 +101,7 @@ def plot(s, path):
             ax.axvspan(t.iloc[0], t.iloc[-1] + pd.Timedelta(hours=1), color=shade, alpha=0.6, lw=0, label=lab if first else None)
             first = False
     ax.plot(R["time"], R["vpd"], color="#2563eb", lw=1.4, label="Ölçülen VPD")
-    ax.plot(R["time"], R["pred_6h"], color="#15803d", lw=1.4, ls="--", label="6 saat sonrası tahmin (GBM)")
+    ax.plot(R["time"], R["pred_6h"], color="#15803d", lw=1.4, ls="--", label="6 saat sonrası tahmin (CNN-LSTM)")
     ax.axhline(s["threshold"], color="#b91c1c", lw=1, ls=":", label=f"Risk eşiği {s['threshold']} kPa")
     if s["leaf_time"]:
         lt = pd.Timestamp(s["leaf_time"]).tz_convert("Europe/Amsterdam")
