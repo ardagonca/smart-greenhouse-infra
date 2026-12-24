@@ -34,11 +34,8 @@ def parse_rows(text):
     out = []
     for r in csv.DictReader(io.StringIO(text)):
         try:
-            ts = r["hour_start_utc"].strip()
-            if ts.endswith("+00"):
-                ts += ":00"  # "2026-10-13 16:00:00+00" -> fromisoformat okuyabilsin
-            t = datetime.fromisoformat(ts).astimezone(timezone.utc)
-            f, v = float(r["temp_avg_f"]), float(r["vpd_avg_kpa"])
+            t = datetime.fromisoformat(r["hour_utc"].strip()).replace(tzinfo=timezone.utc)  # "2026-10-13 16:00", dilimsiz UTC
+            f, v = float(r["temp_f"]), float(r["vpd_kpa"])
         except (KeyError, ValueError):
             continue
         if math.isnan(f) or math.isnan(v):
@@ -53,8 +50,11 @@ def to_payload(t, f, v):
 
 
 def fetch_text():
-    m = requests.get(f"{LAB}/static/data/hourly-performance/manifest.json", headers=H, timeout=30).json()
-    return requests.get(LAB + m["latest"]["url"], headers=H, timeout=60).text
+    r = requests.get(f"{LAB}/static/data/verdify-hourly.csv", headers=H, timeout=60)
+    r.raise_for_status()
+    if not r.text.startswith("hour_local,"):  # adres yine taşınırsa HTML sayfası gelir; sessizce 0 saat yayınlama
+        raise ValueError("Verdify saatlik CSV'si beklenen biçimde değil")
+    return r.text
 
 
 def main():
