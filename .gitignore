@@ -75,3 +75,7 @@ backend/sim.png
 
 # winter_eval.py arşiv önbelleği
 backend/data/
+
+# sim: indirilen hava verisi önbelleği
+backend/sim/data/cache/
+backend/sim/data/fetch.log
