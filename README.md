@@ -91,6 +91,7 @@ Verdify'ın günlük arşivlerinden Nisan–Kasım saatlik geçmişi (ekipman ç
 - Seçilen C+w, A'ya göre test MAE'sini 0,022 kPa düşürür (eşli bootstrap, günlük bloklar: [−0,038, −0,010], anlamlı). PR-AUC ve MCC farkı anlamlı değildir.
 - **Kış yanlış alarmları değişmedi:** dört adayda da haftada 1,9 yanlış alarm ve aynı erkenlik (14 olayın %79'u yakalandı, medyan 1 saat). Tahmin hatası azalsa da VPD gece eşiğin hemen çevresinde dolaştığı için alarm kararları değişmiyor. Bu sorunun çözümü tahmin modelinde değil alarm kuralındadır (yol haritası madde 3).
 - Ekipman süreleri tek başına küçük katkı yapar; asıl iyileşme son verilere ağırlıktan gelir (mevsim değişimine uyum).
+- Tablo Kasım 2026'daki eski arşivle üretildi. Verdify Aralık 2026'da giriş havası sütununu kaldırdı; betik artık C adayında onun yerine dış hava sıcaklığını kullanır, yeniden koşulursa sonuçlar bu tabloyla birebir karşılaştırılamaz.
 - Canlı model değiştirilmedi: C+w, veritabanında tutulmayan ekipman sütunlarına ihtiyaç duyar.
 
 ### Olasılıklı alarm (`alarm_curve.py`, 16–30 Kasım kilitli test)

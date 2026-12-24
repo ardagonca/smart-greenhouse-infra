@@ -26,9 +26,23 @@ H = {"User-Agent": "Mozilla/5.0"}
 TZ = "America/Denver"
 ZONE_REFS = {"north": "B", "west": "D", "east": "E", "center": "F"}  # panel 40/41'deki ref'ler
 EQUIP = ("heat1", "heat2", "fan1", "fan2", "fog", "vent", "grow_light_main", "drip_wall", "drip_center")
+# Saatlik CSV sütunları -> kodun kullandığı adlar (Verdify Aralık 2026'da adresi ve adları değiştirdi)
+HOURLY_COLS = {"hour_local": "hour_start_local", "hour_utc": "hour_start_utc", "temp_f": "temp_avg_f", "vpd_kpa": "vpd_avg_kpa",
+               "heater_min": "runtime_heat1_min", "furnace_min": "runtime_heat2_min", "fan1_min": "runtime_fan1_min", "fan2_min": "runtime_fan2_min",
+               "fogger_min": "runtime_fog_min", "vent_min": "runtime_vent_min", "drip_wall_min": "runtime_drip_wall_min",
+               "shelf_lamps_min": "runtime_grow_light_main_min"}  # yayınlanan tek lamba hattı (eski arşivde "grow_light_grow")
 
 
 # ---------- Saf yardımcılar (durum tutmaz) ----------
+def hourly():
+    """Verdify'ın tüm saatlik geçmişi (Ağustos 2025'ten bu yana), eski sütun adlarıyla."""
+    r = requests.get(f"{LAB}/static/data/verdify-hourly.csv", headers=H, timeout=60)
+    r.raise_for_status()
+    df = pd.read_csv(io.StringIO(r.text)).rename(columns=HOURLY_COLS)
+    df["t"] = pd.to_datetime(df["hour_start_utc"], utc=True)
+    return df
+
+
 def _ser(frame, col=None):
     """Panel çerçevesi -> UTC indeksli pandas serisi."""
     if not frame:
@@ -125,13 +139,8 @@ class VerdifyClient:
         return self._cached(("panel", token, pid, hours), 30, go) or {}
 
     def archive(self):
-        """Saatlik arşiv CSV'si (10 dk önbellek)."""
-        def go():
-            m = requests.get(f"{LAB}/static/data/hourly-performance/manifest.json", headers=H, timeout=30).json()
-            df = pd.read_csv(io.StringIO(requests.get(LAB + m["latest"]["url"], headers=H, timeout=60).text))
-            df["t"] = pd.to_datetime(df["hour_start_utc"], utc=True)
-            return df
-        return self._cached("csv", 600, go)
+        """Saatlik arşivin son 30 günü (10 dk önbellek)."""
+        return self._cached("csv", 600, lambda: hourly().tail(30 * 24))
 
     @staticmethod
     def _api(path, timeout=10):
@@ -183,7 +192,7 @@ class VerdifyClient:
             return {}, {}, None
         tail = df.tail(n)
         tot = {e: round(float(tail[f"runtime_{e}_min"].sum()), 1) for e in EQUIP if f"runtime_{e}_min" in df}
-        last = {e: float(df.iloc[-1][f"runtime_{e}_min"]) for e in tot}
+        last = {e: float(df.iloc[-1][f"runtime_{e}_min"]) for e in tot if pd.notna(df.iloc[-1][f"runtime_{e}_min"])}  # boş = bilinmiyor
         return tot, last, df.iloc[-1]["hour_start_local"]
 
     def recent_events(self, limit=10):
