@@ -16,6 +16,7 @@ const PANES_Z = 5;
 const PANE_W = (2 * HL) / PANES_Z;
 const FRAMES_Z = [-5, -3, -1, 1, 3, 5];
 const RACK_X = [-1.95, -1.15, 1.15, 1.95];
+const TRIM = '#12655e';
 const ALU = '#f1f4f7';
 const DARK = '#2b323b';
 const yRoof = (x) => H + (RIDGE - H) * (1 - Math.abs(x) / HW);
@@ -200,7 +201,7 @@ function Inst({ items, children }) {
   return <instancedMesh ref={ref} args={[null, null, items.length]} castShadow receiveShadow frustumCulled={false}>{children}</instancedMesh>;
 }
 
-const Glass = ({ opacity = 0.2, tint = '#9fd3e3' }) => (
+const Glass = ({ opacity = 0.28, tint = '#68cccf' }) => (
   <meshPhysicalMaterial color={tint} transparent opacity={opacity} roughness={0.03} metalness={0.1} envMapIntensity={1.8} side={THREE.DoubleSide} depthWrite={false} />
 );
 
@@ -218,7 +219,7 @@ function RoofSlope({ side, ventAngle }) {
           </mesh>
         );
       }))}
-      {FRAMES_Z.map((z) => <Alu key={z} size={[SLOPE_LEN + 0.1, 0.1, 0.08]} pos={[0, 0.03, z]} />)}
+      {FRAMES_Z.map((z) => <Alu key={z} color={Math.abs(z) === HL ? TRIM : ALU} size={[SLOPE_LEN + 0.1, 0.11, 0.1]} pos={[0, 0.03, z]} />)}
       {[-SLOPE_LEN / 2, 0, SLOPE_LEN / 2].map((x) => <Alu key={x} size={[0.07, 0.08, 2 * HL + 0.1]} pos={[x, 0.03, 0]} />)}
       {halfBars.map((z) => <Alu key={z} size={[SLOPE_LEN, 0.03, 0.03]} pos={[0, 0.02, z]} />)}
 
@@ -257,7 +258,7 @@ function GableEnd({ z, door }) {
     <group position={[0, 0, z]}>
       <mesh><shapeGeometry args={[shape]} /><Glass opacity={0.1} /></mesh>
       {/* alt kuşak, alt ve orta raylar */}
-      <Alu size={[2 * HW, 0.2, 0.07]} pos={[0, 0.1, 0]} />
+      <Alu color={TRIM} size={[2 * HW, 0.2, 0.07]} pos={[0, 0.1, 0]} />
       <Alu size={[2 * HW, 0.06, 0.06]} pos={[0, 1.3, 0]} />
       <Alu size={[2 * HW, 0.07, 0.07]} pos={[0, H, 0]} />
       {/* dikmeler */}
@@ -265,8 +266,8 @@ function GableEnd({ z, door }) {
       {[-1.25, 0, 1.25].map((x) => <Alu key={x} size={[0.045, yRoof(x) - H + 0.02, 0.045]} pos={[x, (yRoof(x) + H) / 2, 0]} />)}
       {door && (
         <group>
-          {[-0.62, 0.62].map((x) => <Alu key={x} size={[0.07, 2.2, 0.08]} pos={[x, 1.1, 0.01]} />)}
-          <Alu size={[1.32, 0.07, 0.08]} pos={[0, 2.2, 0.01]} />
+          {[-0.62, 0.62].map((x) => <Alu key={x} color={TRIM} size={[0.07, 2.2, 0.08]} pos={[x, 1.1, 0.01]} />)}
+          <Alu color={TRIM} size={[1.32, 0.07, 0.08]} pos={[0, 2.2, 0.01]} />
           <Alu size={[0.05, 2.1, 0.06]} pos={[0, 1.08, 0.03]} />
           <Alu size={[1.2, 0.05, 0.05]} pos={[0, 1.1, 0.03]} />
           <mesh position={[0, 1.1, 0.02]}><boxGeometry args={[1.2, 2.1, 0.015]} /><Glass opacity={0.12} /></mesh>
@@ -828,6 +829,7 @@ const XMIN = -36; const XMAX = 18; const ZMIN = -23; const ZMAX = 23;
 const ISLAND_W = XMAX - XMIN;
 const ISLAND_L = ZMAX - ZMIN;
 const ISLAND_CX = (XMIN + XMAX) / 2;
+export const GREENHOUSE_X = -ISLAND_CX;
 const rx = (rnd, pad = 0) => XMIN + pad + rnd() * (ISLAND_W - 2 * pad);
 const rz = (rnd, pad = 0) => ZMIN + pad + rnd() * (ISLAND_L - 2 * pad);
 // Enerji sahası yerleşimi
@@ -837,17 +839,23 @@ const SOLAR_X = [-32.6, -15.4];
 const STORE = [-24, -2]; // batarya deposu merkezi
 const ROAD_X = -21; // depoya giden yol
 const FREE = [
+  [-7, 17, 5.3, 4.9], [5.8, 17, 4.3, 4.9],
   [-24, 16.4, 9.4, 4.9], [-24, -2, 6.4, 4.0], // GES, depo
   [0, 0, 4.0, 6.4], [0, 7.2, 1.0, 1.6], [-5.0, 0, 0.9, 3.2], [5.0, -3.2, 1.0, 1.2], [-4.8, -3.8, 0.9, 0.9], // sera, giriş, panel, kulübe, depo
   [0, 10, 0.8, 2.0], [1.45, 10.1, 7.1, 0.5], [8, 7.55, 0.5, 2.3], [8, 2.2, 1.8, 3.0], // yollar, bahçe
   [-7.4, 8.0, 2.1, 1.6], [5.6, 7.4, 0.45, 0.45], [9.1, -8.2, 1.1, 0.6], [-8.6, -1.3, 0.5, 1.0], [8.6, -5.6, 0.7, 0.6], // gölet, istasyon, kompost, kovan, palet
 ];
-// Kıvrımlı çakıl yollar (referans diorama düzeni): [noktalar (x,z), genişlik, kapalı mı]. Yol araziyi takip eder.
+// Servis yolu depo girişinde ve güneş santralinde tali yollara ayrılır.
+const TURN = [-12.65, 9.86];
+const ACCESS = [[[XMIN, 6.4], [-29, 6.4], [-23, 5.6], [-19.6, 5.9], [-16.6, 8.2], [-14, 9.6], [-12, 10]], 1.95];
+// [noktalar (x,z), genişlik, kapalı mı, yalnız araziye boya]
 const ROADS = [
-  [[[-5.4, 10.1], [-10, 10.2], [-14, 9.6], [-17.5, 7.4], [-20, 4.2], [ROAD_X, 1.8]], 1.3], // sera yolu → depo kapısı
+  ACCESS,
+  [[[-20.1, 5.8], [-20.75, 3.9], [ROAD_X, 1.8]], 1.48],
+  [[[-12.1, 10], [-9.8, 10.3], [-5.4, 10.1]], 1.0],
   [[[-12.6, 10.0], [-13.7, 10.8], [-14.6, 11.3]], 1.0], // ana yoldan GES'e
   [[[-33.5, 11.3], [-24, 11.2], [-14.5, 11.4], [-14.3, 16.4], [-14.5, 21.4], [-24, 21.6], [-33.6, 21.4], [-33.8, 16.4]], 0.9, true], // GES servis yolu
-  [[[-19.6, 3.4], [-16.9, 0.8], [-15.8, -2.8], [-17.6, -8], [-18.6, -12], [-21.5, -15.2], [-24.4, -16.6], [-27.8, -15.2], [-30, -13.4], [-31.8, -15.8], [-32.2, -18.6]], 0.8, false, true], // türbin patikası: şerit değil, araziye boyanır (yamaçla kesintisiz)
+  [[[-20.7, 3.5], [-16.9, 0.8], [-15.8, -2.8], [-17.6, -8], [-18.6, -12], [-21.5, -15.2], [-24.4, -16.6], [-27.8, -15.2], [-30, -13.4], [-31.8, -15.8], [-32.2, -18.6]], 0.8, false, true], // türbin patikası: şerit değil, araziye boyanır (yamaçla kesintisiz)
 ];
 const PYLONS = [[-14.5, -5.5], [-13, -10.5], [-12, -15.5], [-11.5, -20.8]];
 const roadCurve = ([pts, , closed]) => new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), !!closed, 'centripetal');
@@ -881,32 +889,51 @@ function roadDist(x, z) {
   const at = (i, j) => d[j * nx + i];
   return (at(x0, z0) * (1 - tx) + at(x0 + 1, z0) * tx) * (1 - tz) + (at(x0, z0 + 1) * (1 - tx) + at(x0 + 1, z0 + 1) * tx) * tz;
 }
-const lawnFree = (x, z) => !onRoad(x, z) && !FREE.some(([cx, cz, hw, hl]) => inRect(x, z, cx, cz, hw, hl));
+const lawnFree = (x, z) => Math.hypot(x - TURN[0], z - TURN[1]) > 2.15 && !onRoad(x, z) && !FREE.some(([cx, cz, hw, hl]) => inRect(x, z, cx, cz, hw, hl));
 
-// Arazi yüksekliği (m): sol arkada türbin sırtı, sağda ve sağ arkada ormanlık tepeler. Kenarın en dış şeridi
-// (kesit hizası), sera, yollar ve diğer yapıların çevresi (FREE) düz kalır; yükseklik oralara yaklaşırken yumuşakça sıfırlanır.
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-function groundY(x, z) {
+// Eliptik etekler yarıçapın sonunda sıfır eğimle ovaya bağlanır.
+function hill(x, z, rx, rz, height) {
+  const t = Math.max(0, 1 - (x / rx) ** 2 - (z / rz) ** 2);
+  return height * t * t;
+}
+
+function relief(x, z) {
   const edge = Math.min(XMAX - x, x - XMIN, ZMAX - z, z - ZMIN);
-  let m = sstep(0.25, 1.4, edge);
-  if (m <= 0) return 0;
-  const ridge = 3.4 * Math.exp(-(((x + 26) / 9) ** 2) - (((z + 15.5) / 5.5) ** 2));
-  const right = 2.1 * sstep(10.5, 14.5, x);
-  const back = 1.9 * sstep(-12, -16, z) * sstep(-15, -7, x);
-  const h = ridge + Math.max(right, back);
-  if (h <= 0.001) return 0;
+  if (edge <= 0.25) return 0;
+  // İki geniş sırtın arasında enerji hattına ve patikaya açık bir vadi bırak.
+  const wind = hill(x + 26, z + 15, 16, 12, 3.6)
+    + hill(x + 31, z + 12, 8, 9, 0.85);
+  const range = hill(x - 2, z + 17, 20, 11, 2.6)
+    + hill(x + 6, z + 16, 9, 8, 1.7)
+    + hill(x - 8, z + 16, 10, 9, 2.5);
+  const forest = hill(x - 14, z + 7, 7, 16, 2.25)
+    + hill(x - 14, z - 8, 6, 14, 1.8);
+  const h = wind + range + forest;
+  if (!h) return 0;
+
+  let mask = sstep(0.25, 4.5, edge);
   for (const [cx, cz, hw, hl] of FREE) {
-    m *= sstep(0, 1.4, Math.max(Math.abs(x - cx) - hw, Math.abs(z - cz) - hl));
-    if (m <= 0) return 0;
+    const d = Math.max(Math.abs(x - cx) - hw, Math.abs(z - cz) - hl);
+    if (d <= 0.15) return 0;
+    mask = Math.min(mask, sstep(0.15, 3.6, d));
   }
-  // yalnız düşük frekanslı, çapraz yönlü dalgalar: yüksek frekans yamaçta oluklu çizgi deseni yapıyordu
-  const n = 0.8 + 0.18 * Math.sin(x * 0.42 + 1.3) * Math.cos(z * 0.37 - 0.4) + 0.07 * Math.sin(x * 0.9 + 2.1) * Math.cos(z * 0.8 + x * 0.25);
-  return h * m * Math.max(0, n);
+  return mask * h * (1 + 0.06 * Math.sin(0.4 * x + 0.3 * z));
+}
+
+// Türbin ve direk temellerini düzleştir, kenarları yamaca yumuşakça bağla.
+const foundations = [...TURBINES, ...PYLONS].map(([x, z]) => [x, z, relief(x, z)]);
+function groundY(x, z) {
+  const h = relief(x, z);
+  for (const [cx, cz, level] of foundations) {
+    const d2 = (x - cx) ** 2 + (z - cz) ** 2;
+    if (d2 < 4) return level + (h - level) * sstep(0.95, 2, Math.sqrt(d2));
+  }
+  return h;
 }
 // Eğimde gövde/taban havada kalmasın: tepedeyse biraz göm
 const plantY = (x, z) => { const g = groundY(x, z); return g > 0.02 ? g - 0.1 : 0; };
 
-// Tepeler: tek mesh (renk yükseklikle açılır). Düz kısımlar çim kutusunun altında kalır, yalnız tepeler görünür.
 // Pişmiş ortam gölgesi (AO) ızgarası: ağaç, çalı ve yapıların dibinde çim koyulaşır (postprocess olmadan, çalışma maliyeti yok)
 const AO_RES = 0.25;
 function aoGrid() {
@@ -939,7 +966,8 @@ function Terrain() {
     for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / tile, p.getZ(i) / tile); // çim dokusu adadaki ölçekle aynı
     const col = new Float32Array(p.count * 3);
     // yamaçta koyu zeytin, tepede kuru açık çim; düşük frekanslı lekelerle tekdüzelik kırılır
-    const base = new THREE.Color('#6f8c3a'); const top = new THREE.Color('#a6a65a'); const dark = new THREE.Color('#4a6526'); const c = new THREE.Color();
+    const base = new THREE.Color('#79a953'); const top = new THREE.Color('#a8bd61'); const dark = new THREE.Color('#327048'); const c = new THREE.Color();
+    const stone = new THREE.Color('#716f67');
     const ao = aoGrid();
     const gravel = new THREE.Color('#bfb7a3'); const dirt = new THREE.Color('#7d6f55');
     for (let i = 0; i < p.count; i++) {
@@ -950,11 +978,14 @@ function Terrain() {
       const blot = 0.5 + 0.5 * Math.sin(x * 0.9 + Math.cos(z * 0.7) * 2) * Math.cos(z * 1.1 - x * 0.3);
       const fine = 0.5 + 0.5 * Math.sin(x * 2.7 + Math.sin(z * 2.1) * 1.5) * Math.sin(z * 3.1 + x * 0.8);
       const dry = Math.max(0, Math.sin(x * 0.31 + 2) * Math.cos(z * 0.27 - 1) - 0.55) * 1.6;
-      c.copy(base).lerp(dark, blot * 0.4 + fine * 0.18).lerp(top, Math.min(1, Math.min(1, h / 3.2) * 0.7 + dry));
-      // vadi/çukur: komşu ortalaması üstteyse koyulaşır; tümsek sırtlar hafif açılır
+      c.copy(base).lerp(dark, blot * 0.25 + fine * 0.10).lerp(top, Math.min(1, Math.min(1, h / 4.5) * 0.7 + dry));
+      const west = groundY(x - 0.6, z), east = groundY(x + 0.6, z);
+      const north = groundY(x, z - 0.6), south = groundY(x, z + 0.6);
+      const slope = Math.hypot(east - west, south - north) / 1.2;
+      c.lerp(stone, sstep(0.85, 1.4, slope) * (0.36 + 0.42 * blot));
       const rd = roadDist(x, z);
       if (rd < 0.4) c.lerp(dirt, sstep(0.4, 0.05, rd) * 0.75).lerp(gravel, sstep(0.08, -0.12, rd));
-      const cav = (groundY(x + 0.6, z) + groundY(x - 0.6, z) + groundY(x, z + 0.6) + groundY(x, z - 0.6)) / 4 - h;
+      const cav = (west + east + north + south) / 4 - h;
       c.multiplyScalar(Math.max(0.55, 1 - aoAt(ao, x, z) - Math.max(-0.08, Math.min(0.25, cav * 2.2)))).toArray(col, i * 3);
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -988,8 +1019,8 @@ function useSolarTexture() {
     const c = document.createElement('canvas');
     c.width = 256; c.height = 256;
     const g = c.getContext('2d');
-    g.fillStyle = '#1f3a73'; g.fillRect(0, 0, 256, 256);
-    g.strokeStyle = '#9db6df'; g.lineWidth = 2;
+    g.fillStyle = '#102f50'; g.fillRect(0, 0, 256, 256);
+    g.strokeStyle = '#80b7cc'; g.lineWidth = 2;
     for (let i = 0; i <= 6; i++) {
       g.beginPath(); g.moveTo(i * 42.6, 0); g.lineTo(i * 42.6, 256); g.stroke();
       g.beginPath(); g.moveTo(0, i * 42.6); g.lineTo(256, i * 42.6); g.stroke();
@@ -1005,15 +1036,15 @@ function addTree(rnd, x, z, sc, out, conifer = rnd() < 0.35) {
   const gy = plantY(x, z);
   out.trunks.push({ p: [x, 0.45 * sc + gy, z], s: [sc, sc, sc], r: [(rnd() - 0.5) * 0.12, rnd() * 6, (rnd() - 0.5) * 0.12] });
   if (conifer) {
-    const hue = 0.29 + rnd() * 0.05;
-    for (let k = 0; k < 5; k++) out.cones.push({ p: [x, (0.75 + k * 0.3) * sc + gy, z], s: [sc * (0.62 - k * 0.11), sc * 0.55, sc * (0.62 - k * 0.11)], r: [0, rnd() * 6, 0], c: new THREE.Color().setHSL(hue, 0.34, 0.11 + k * 0.02 + rnd() * 0.03).getStyle() });
+    const hue = 0.345 + rnd() * 0.055;
+    for (let k = 0; k < 5; k++) out.cones.push({ p: [x, (0.75 + k * 0.3) * sc + gy, z], s: [sc * (0.62 - k * 0.11), sc * 0.84, sc * (0.62 - k * 0.11)], r: [0, rnd() * 6, 0], c: new THREE.Color().setHSL(hue, 0.61, 0.045 + k * 0.017 + rnd() * 0.03).getStyle() });
   } else {
-    const hue = 0.19 + rnd() * 0.08;
+    const hue = 0.215 + rnd() * 0.105;
     const n = 7 + Math.floor(rnd() * 5);
     for (let k = 0; k < n; k++) {
       const a = rnd() * 6.28; const rr = (0.12 + rnd() * 0.36) * sc; const s = (0.26 + rnd() * 0.18) * sc;
       const y = (1.0 + rnd() * 0.75 - rr * 0.4) * sc + gy;
-      out.crowns.push({ p: [x + Math.cos(a) * rr, y, z + Math.sin(a) * rr], s: [s, s * (0.8 + rnd() * 0.3), s], r: [rnd() * 6, rnd() * 6, 0], c: new THREE.Color().setHSL(hue + (rnd() - 0.5) * 0.03, 0.4, 0.11 + Math.max(0, (y - gy) / sc - 1) * 0.1 + rnd() * 0.06).getStyle() });
+      out.crowns.push({ p: [x + Math.cos(a) * rr, y, z + Math.sin(a) * rr], s: [s, s * (0.8 + rnd() * 0.3), s], r: [rnd() * 6, rnd() * 6, 0], c: new THREE.Color().setHSL(hue + (rnd() - 0.5) * 0.03, 0.62, 0.055 + Math.max(0, (y - gy) / sc - 1) * 0.1 + rnd() * 0.06).getStyle() });
     }
   }
   if (gy === 0) out.shadows.push({ p: [x + 0.4 * sc, 0.016, z + 0.3 * sc], r: [-Math.PI / 2, 0, 0], s: [2.2 * sc, 2.2 * sc, 1] });
@@ -1042,8 +1073,15 @@ function GroundSolar({ tex }) {
 function Shed() {
   return (
     <group position={[5.0, 0, -3.2]}>
-      <RoundedBox args={[1.4, 1.3, 1.9]} radius={0.04} position={[0, 0.65, 0]} castShadow receiveShadow><meshStandardMaterial color="#eef1f3" roughness={0.5} /></RoundedBox>
-      <Box size={[1.7, 0.08, 2.2]} pos={[0, 1.34, 0]} color="#59636e" metal={0.3} />
+      <RoundedBox args={[1.4, 1.3, 1.9]} radius={0.04} position={[0, 0.65, 0]} castShadow receiveShadow><meshStandardMaterial color="#bf7845" roughness={0.82} {...surfProps("wood")} /></RoundedBox>
+      <Box size={[1.7, 0.08, 2.2]} pos={[0, 1.34, 0]} color={TRIM} metal={0.3} />
+      {Array.from({ length: 9 }, (_, i) => (
+        <Box key={i} size={[0.035, 0.035, 2.19]} pos={[(i - 4) * 0.2, 1.39, 0]} color="#438379" />
+      ))}
+      {[-0.67, 0.67].map(x => <Box key={x} size={[0.1, 1.3, 0.1]} pos={[x, 0.65, 0.93]} color={ALU} />)}
+      <Box size={[0.91, 0.54, 0.07]} pos={[0, 0.81, 0.96]} color={ALU} />
+      {[-0.2, 0.2].map(x => <Box key={x} size={[0.35, 0.43, 0.04]} pos={[x, 0.81, 1]} color="#254e59" />)}
+      <Box size={[1, 0.07, 0.2]} pos={[0, 0.52, 1]} color={TRIM} />
       <Box size={[0.03, 1.0, 0.62]} pos={[-0.71, 0.55, 0.35]} color="#cfd6dc" />
       <Box size={[0.04, 0.2, 0.03]} pos={[-0.73, 0.55, 0.6]} color="#59636e" />
       {[0, 1, 2, 3].map((i) => <Box key={i} size={[0.03, 0.03, 0.5]} pos={[-0.71, 1.05 + i * 0.05, -0.55]} color="#aab5c0" shadow={false} />)}
@@ -1085,11 +1123,18 @@ function getTrees() {
     const rnd = rngf(91);
     const out = { trunks: [], crowns: [], cones: [], shadows: [], ao: [], bushes: [] };
     const pts = [];
-    for (let i = 0; i < 32000 && pts.length < 560; i++) {
+    for (let i = 0; i < 32000 && pts.length < 650; i++) {
       const x = rx(rnd, 0.5); const z = rz(rnd, 0.5);
-      const dense = x > 11 || (z < -13 && x > -13) || (x > 9 && z < -10);
-      const inYard = Math.abs(x) < 10.5 && Math.abs(z) < 11.5; // sera bahçesinin içi açık
-      if (!dense && (inYard || rnd() > 0.065)) continue;
+      const height = groundY(x, z);
+      const grove = Math.sin(0.56 * x + Math.cos(z * 0.42)) + Math.cos(0.61 * z - 0.22 * x);
+      const dense = (x > 10.8 || (z < -12 && x > -13) || (z < -7 && x < -17 && grove > 0.8));
+      const inYard = Math.abs(x) < 10.5 && Math.abs(z) < 11.5;
+      // Ağaçları kümeler halinde yerleştir, sırtlarda çayır açıklıkları bırak.
+      if (inYard || (dense ? grove < -1.35 : grove < 0.45 || rnd() > 0.09)) continue;
+      if (height > 0 && Math.hypot(
+        groundY(x + 0.5, z) - groundY(x - 0.5, z),
+        groundY(x, z + 0.5) - groundY(x, z - 0.5)
+      ) > 1.15) continue;
       if (!lawnFree(x, z) || TURBINES.some(([tx, tz]) => Math.hypot(tx - x, tz - z) < 2.2) || PYLONS.some(([px, pz]) => Math.hypot(px - x, pz - z) < 1.6)) continue;
       if (pts.some(([px, pz]) => Math.hypot(px - x, pz - z) < (dense ? 0.8 : 1.1)) || ORCHARD.some(([ox, oz]) => Math.hypot(ox - x, oz - z) < 1.4)) continue;
       pts.push([x, z]);
@@ -1103,7 +1148,7 @@ function getTrees() {
         out.ao.push([x, z, 0.7, 0.35]);
         continue;
       }
-      addTree(rnd, x, z, 0.55 + rnd() * 0.6, out);
+      addTree(rnd, x, z, 0.53 + rnd() * 0.72, out, rnd() < (height > 1.5 ? 0.79 : 0.35));
     }
     ORCHARD.forEach(([x, z, s]) => addTree(rnd, x, z, s * 1.55, out, false));
     [[-5.0, -6.4, 1.15], [4.6, -6.6, 0.95], [-5.5, 6.2, 0.8]].forEach(([x, z, s]) => addTree(rnd, x, z, s * 1.6, out, false));
@@ -1207,6 +1252,16 @@ function Storage() {
       {[-1.4, 1.4].map((z) => [-3.6, -1.3, 1.0, 3.3].map((x) => (
         <group key={`${x}${z}`} position={[x, 0, z]}>
           <RoundedBox args={[2.0, 1.15, 1.3]} radius={0.03} position={[0, 0.63, 0]} castShadow receiveShadow><meshStandardMaterial color="#f2f4f5" roughness={0.5} /></RoundedBox>
+          <Box size={[2.02, 0.12, 1.32]} pos={[0, 1.07, 0]} color={TRIM} />
+          {[-0.5, 0.5].map(dx => (
+            <group key={dx} position={[dx, 1.22, 0]}>
+              <Box size={[0.72, 0.07, 0.8]} color="#879ba1" />
+              <mesh position={[0, 0.05, 0]}>
+                <cylinderGeometry args={[0.29, 0.29, 0.04, 14]} />
+                <meshStandardMaterial color={DARK} />
+              </mesh>
+            </group>
+          ))}
           {[-0.5, 0, 0.5].map((dx) => <Box key={dx} size={[0.02, 0.95, 0.02]} pos={[dx, 0.63, 0.66]} color="#c9d0d6" shadow={false} />)}
           <Box size={[0.32, 0.5, 0.7]} pos={[1.15, 0.3, 0]} color="#b8c0c7" metal={0.3} />
           <mesh position={[1.32, 0.34, 0]} rotation={[0, Math.PI / 2, 0]}><circleGeometry args={[0.18, 16]} /><meshStandardMaterial color="#59636e" /></mesh>
@@ -1245,14 +1300,92 @@ function ribbon(r, w, lift) {
   g.setIndex(idx); g.computeVertexNormals();
   return g;
 }
+function ServiceVan() {
+  return (
+    <group position={[-31, 0.05, 6.86]}>
+      <Box size={[1.65, 0.32, 0.65]} pos={[0, 0.27, 0]} color="#ec821d" />
+      <Box size={[0.94, 0.44, 0.64]} pos={[-0.35, 0.62, 0]} color="#ffa724" />
+      <Box size={[0.48, 0.32, 0.61]} pos={[0.36, 0.57, 0]} color="#17394a" />
+      <Box size={[0.56, 0.06, 0.65]} pos={[0.35, 0.75, 0]} color="#ffac2b" />
+      {[-1, 1].map(side => (
+        <group key={side}>
+          <Box size={[0.9, 0.09, 0.02]} pos={[-0.35, 0.49, side * 0.32]} />
+          <Box size={[0.04, 0.1, 0.15]} pos={[0.82, 0.31, side * 0.21]} />
+          {[-0.53, 0.53].map(x => (
+            <mesh key={x} position={[x, 0.16, side * 0.3]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+              <cylinderGeometry args={[0.16, 0.16, 0.13, 12]} />
+              <meshStandardMaterial color={DARK} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+    </group>
+  );
+}
+
+function Turnaround() {
+  return (
+    <group position={[TURN[0], 0, TURN[1]]}>
+      <mesh position={[0, 0.021, 0]} receiveShadow>
+        <cylinderGeometry args={[1.78, 1.8, 0.046, 40]} />
+        <meshStandardMaterial color="#bcb9aa" />
+      </mesh>
+      <mesh position={[0, 0.031, 0]} receiveShadow>
+        <cylinderGeometry args={[1.64, 1.64, 0.06, 40]} />
+        <meshStandardMaterial color="#424d54" roughness={1} {...surfProps('gravel')} />
+      </mesh>
+      <mesh position={[0, 0.1, 0]}>
+        <cylinderGeometry args={[0.63, 0.65, 0.1, 32]} />
+        <meshStandardMaterial color="#e8dfc8" />
+      </mesh>
+      <mesh position={[0, 0.17, 0]} castShadow>
+        <cylinderGeometry args={[0.54, 0.54, 0.07, 32]} />
+        <meshStandardMaterial color="#659643" />
+      </mesh>
+      <Strut a={[0, 0.15, 0]} b={[0, 1.05, 0]} color="#745333" r={0.08} />
+      <mesh position={[0, 1.22, 0]} castShadow>
+        <icosahedronGeometry args={[0.64, 1]} />
+        <meshStandardMaterial color="#639d36" flatShading />
+      </mesh>
+    </group>
+  );
+}
+
 function Roads() {
-  const geos = useMemo(() => ROADS.filter((r) => !r[3]).map((r, i) => [ribbon(r, r[1] + 0.45, 0.022 + i * 0.002), ribbon(r, r[1], 0.03 + i * 0.002)]), []);
+  const roads = useMemo(() => ROADS.filter(r => !r[3]).map((r, i) => ({
+    paved: r === ACCESS,
+    edge: ribbon(r, r[1] + 0.26, 0.022 + i * 0.001),
+    top: ribbon(r, r[1], r === ACCESS ? 0.05 : 0.032 + i * 0.002),
+  })), []);
+  const markings = useMemo(() => {
+    const curve = roadCurve(ACCESS);
+    const items = [];
+    for (let d = 0.6; d < curve.getLength() - 1; d += 1.45) {
+      const t = d / curve.getLength();
+      const p = curve.getPointAt(t);
+      const dir = curve.getTangentAt(t);
+      if (Math.abs(p.x + 20.1) < 1 || Math.hypot(p.x - TURN[0], p.z - TURN[1]) < 1.9) continue;
+      items.push({ p: [p.x, 0.057, p.z], r: [0, -Math.atan2(dir.z, dir.x), 0] });
+    }
+    return items;
+  }, []);
   return (
     <group>
-      {geos.map(([edge, top], i) => (
+      {roads.map(({ edge, top, paved }, i) => (
         <group key={i}>
-          <mesh geometry={edge} receiveShadow><meshStandardMaterial color="#8a7c62" roughness={1} {...surfProps('soil')} /></mesh>
-          <mesh geometry={top} receiveShadow><meshStandardMaterial color="#c4bdac" roughness={1} {...surfProps('gravel')} /></mesh>
+          <mesh geometry={edge} receiveShadow><meshStandardMaterial color={paved ? '#bcb9aa' : '#a18f70'} roughness={1} /></mesh>
+          <mesh geometry={top} receiveShadow><meshStandardMaterial color={paved ? '#424d54' : '#d9cbac'} roughness={1} {...surfProps('gravel')} /></mesh>
+        </group>
+      ))}
+      <Inst items={markings}><boxGeometry args={[0.74, 0.008, 0.075]} /><meshStandardMaterial color="#fffbe6" /></Inst>
+      <Turnaround />
+      <ServiceVan />
+      {[[-34, 5.15], [-28.4, 5.07], [-23.1, 4.3], [-17.4, 5.86]].map(([x, z]) => (
+        <group key={x} position={[x, 0, z]}>
+          <Strut a={[0, 0, 0]} b={[0, 2.05, 0]} color={DARK} r={0.047} />
+          <Strut a={[0, 2.05, 0]} b={[0, 2.23, 0.46]} color={DARK} r={0.039} />
+          <Box size={[0.19, 0.09, 0.41]} pos={[0, 2.23, 0.55]} color={DARK} />
+          <Box size={[0.15, 0.04, 0.36]} pos={[0, 2.17, 0.55]} color="#ffe4ad" />
         </group>
       ))}
     </group>
@@ -1317,7 +1450,7 @@ function Cliffs() {
     const rnd = rngf(17);
     const sides = [[ISLAND_CX, ZMAX, ISLAND_W, 0], [ISLAND_CX, ZMIN, ISLAND_W, Math.PI], [XMAX, 0, ISLAND_L, Math.PI / 2], [XMIN, 0, ISLAND_L, -Math.PI / 2]];
     const DEPTH = 1.6;
-    const c = new THREE.Color(); const soil = new THREE.Color('#4b3a29'); const mid = new THREE.Color('#6f5b45'); const rock = new THREE.Color('#8b8070');
+    const c = new THREE.Color(); const soil = new THREE.Color('#573525'); const mid = new THREE.Color('#905935'); const rock = new THREE.Color('#61483b');
     const geos = sides.map(([cx, cz, len, ry]) => {
       const g = new THREE.PlaneGeometry(len + 0.1, DEPTH, Math.round(len * 4), 16);
       const p = g.attributes.position; const uv = g.attributes.uv;
@@ -1407,8 +1540,8 @@ function Pond({ pos }) {
   }, []);
   return (
     <group position={pos}>
-      <mesh position={[0, 0.02, 0]} scale={[1.9, 1, 1.38]} receiveShadow><cylinderGeometry args={[1, 1, 0.06, 40]} /><meshStandardMaterial color="#2f6a82" roughness={0.7} /></mesh>
-      <mesh position={[0, 0.062, 0]} scale={[1.82, 1, 1.32]}><cylinderGeometry args={[1, 1, 0.01, 40]} /><meshPhysicalMaterial color="#7cc4dd" transparent opacity={0.7} roughness={0.06} metalness={0.1} envMapIntensity={1.6} /></mesh>
+      <mesh position={[0, 0.02, 0]} scale={[1.9, 1, 1.38]} receiveShadow><cylinderGeometry args={[1, 1, 0.06, 40]} /><meshStandardMaterial color="#08696e" roughness={0.7} /></mesh>
+      <mesh position={[0, 0.062, 0]} scale={[1.82, 1, 1.32]}><cylinderGeometry args={[1, 1, 0.01, 40]} /><meshPhysicalMaterial color="#32c9c0" transparent opacity={0.7} roughness={0.06} metalness={0.1} envMapIntensity={1.6} /></mesh>
       <Inst items={d.stones}><icosahedronGeometry args={[1, 0]} /><meshStandardMaterial roughness={1} flatShading /></Inst>
       <Inst items={d.reeds}><coneGeometry args={[0.02, 1, 4]} /><meshStandardMaterial roughness={0.9} /></Inst>
       <Inst items={d.heads}><cylinderGeometry args={[0.025, 0.025, 0.12, 6]} /><meshStandardMaterial color="#6b4a2e" roughness={0.9} /></Inst>
@@ -1530,11 +1663,11 @@ function Planter({ x }) {
   const items = useMemo(() => {
     const rnd = rngf(Math.abs(x) * 10 + 9);
     const leaves = []; const flowers = [];
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 22; i++) {
       const px = x + (rnd() - 0.5) * 0.7;
       const pz = 6.05 + (rnd() - 0.5) * 0.25;
-      leaves.push({ p: [px, 0.42 + rnd() * 0.08, pz], s: [0.13, 0.1, 0.13], c: new THREE.Color().setHSL(0.28 + rnd() * 0.05, 0.6, 0.32).getStyle() });
-      if (i % 2 === 0) flowers.push({ p: [px + 0.03, 0.55 + rnd() * 0.06, pz], s: [0.05, 0.05, 0.05], c: ['#ff8fb1', '#ffd166', '#ffffff'][i % 3] });
+      leaves.push({ p: [px, 0.42 + rnd() * 0.08, pz], s: [0.13, 0.1, 0.13], c: new THREE.Color().setHSL(0.28 + rnd() * 0.05, 0.64, 0.15).getStyle() });
+      if (i % 2 === 0) flowers.push({ p: [px + 0.03, 0.55 + rnd() * 0.06, pz], s: [0.07, 0.065, 0.07], c: ['#ff4734', '#ff9e17', '#fff6d9'][i % 3] });
     }
     return { leaves, flowers };
   }, [x]);
@@ -1609,6 +1742,46 @@ const ORCHARD = [[-8.5, -9.6, 0.95, 0.31], [-5.0, -10.2, 0.85, 0.27], [-1.5, -9.
 const SHRUBS = [[-4.3, 6.8, 0.5], [4.4, 6.9, 0.55], [-5.4, -6.4, 0.6], [5.3, 1.8, 0.45], [5.5, 4.4, 0.4], [-3.4, 4.2, 0.35],
   [-9.6, -10.6, 0.6], [9.8, -10.8, 0.55], [-9.8, 1.8, 0.5], [9.8, -2.2, 0.5], [3.6, 10.9, 0.45], [-3.6, 10.9, 0.45], [-9.8, 10.6, 0.5], [6.2, -9.2, 0.45]];
 
+// Ön bahçe: aynı geometriyi paylaşan tarhlar, yapraklar ve çiçekler.
+function FlowerPlots() {
+  const { timber, leaves, blooms } = useMemo(() => {
+    const rnd = rngf(140);
+    const timber = [], leaves = [], blooms = [];
+    for (const [cx, width, colors] of [
+      [-7, 10, ['#ff8041', '#ffc641', '#fff0bd', '#ee5340', '#ffa62b', '#ffd047']],
+      [5.8, 8, ['#f76346', '#ffb48a', '#fff4cf', '#ffc638', '#ff853e', '#ed5540']],
+    ]) {
+      for (const z of [12.5, 21.5]) {
+        for (let i = 0; i <= width; i += 2) {
+          timber.push({ p: [cx - width / 2 + i, 0.43, z], s: [0.14, 0.86, 0.14], c: WOOD });
+        }
+        for (const y of [0.31, 0.65]) timber.push({ p: [cx, y, z], s: [width, 0.11, 0.09], c: WOOD });
+      }
+      colors.forEach((color, row) => {
+        const z = 13.5 + row * 1.4;
+        timber.push({ p: [cx, 0.095, z], s: [width - 0.6, 0.17, 1], c: '#754129' });
+        for (let i = 0; i < (width - 0.8) * 5; i++) {
+          const x = cx - width / 2 + 0.46 + i * 0.2;
+          const h = 0.19 + rnd() * 0.12;
+          for (const side of [-1, 1]) {
+            const dz = z + side * (0.12 + rnd() * 0.21);
+            leaves.push({ p: [x, 0.29, dz], s: [0.22, h, 0.24], c: rnd() < 0.5 ? '#438146' : '#679538' });
+            blooms.push({ p: [x, 0.28 + h, dz], s: [0.115, 0.105, 0.115], c: color });
+          }
+        }
+      });
+    }
+    return { timber, leaves, blooms };
+  }, []);
+  return (
+    <group>
+      <Inst items={timber}><boxGeometry /><meshStandardMaterial roughness={0.94} /></Inst>
+      <Inst items={leaves}><icosahedronGeometry /><meshStandardMaterial flatShading /></Inst>
+      <Inst items={blooms}><dodecahedronGeometry /><meshStandardMaterial flatShading /></Inst>
+    </group>
+  );
+}
+
 function Surroundings() {
   const solarTex = useSolarTexture();
   const signTex = useSignTexture();
@@ -1631,7 +1804,7 @@ function Surroundings() {
         const bz = z + (rnd() - 0.5) * 0.8;
         const bs = s * (0.6 + rnd() * 0.5);
         const gy = plantY(bx, bz);
-        shrubs.push({ p: [bx, bs * 0.7 + gy, bz], s: [bs, bs * 0.8, bs], c: new THREE.Color().setHSL(0.23 + rnd() * 0.05, 0.36, 0.27 + rnd() * 0.07).getStyle() });
+        shrubs.push({ p: [bx, bs * 0.7 + gy, bz], s: [bs, bs * 0.8, bs], c: new THREE.Color().setHSL(0.23 + rnd() * 0.05, 0.59, 0.115 + rnd() * 0.07).getStyle() });
         if (rnd() > 0.45) {
           for (let f = 0; f < 5; f++) flowers.push({ p: [bx + (rnd() - 0.5) * bs * 1.3, bs * 1.0 + rnd() * bs * 0.3 + gy, bz + (rnd() - 0.5) * bs * 1.3], s: [0.045, 0.045, 0.045], c: ['#ff8fb1', '#ffd166', '#ffffff', '#c4a3ff'][Math.floor(rnd() * 4)] });
         }
@@ -1655,11 +1828,11 @@ function Surroundings() {
     }
     // tepelerde yarı gömülü kayalar
     const boulders = [];
-    for (let i = 0; i < 5000 && boulders.length < 130; i++) {
+    for (let i = 0; i < 5000 && boulders.length < 95; i++) {
       const x = rx(rnd, 0.75); const z = rz(rnd, 0.75);
       const g = groundY(x, z);
-      if (g < 0.3 || onRoad(x, z)) continue;
-      const sc = 0.07 + rnd() * 0.15;
+      if (g < 0.3 || onRoad(x, z) || foundations.some(([cx, cz]) => Math.hypot(x - cx, z - cz) < 1.3)) continue;
+      const sc = 0.07 + rnd() * 0.12;
       boulders.push({ p: [x, g - sc * 0.35, z], s: [sc * 1.3, sc * 0.8, sc], r: [rnd() * 0.6, rnd() * 6, rnd() * 0.4], c: new THREE.Color().setHSL(0.08 + rnd() * 0.04, 0.1, 0.27 + rnd() * 0.1).getStyle() });
     }
     const shrubShadows = shrubs.filter((s) => s.p[1] - s.s[1] * 0.875 < 0.05).map((s) => ({ p: [s.p[0] + 0.3, 0.016, s.p[2] + 0.22], r: [-Math.PI / 2, 0, 0], s: [s.s[0] * 2.6, s.s[0] * 2.6, 1] }));
@@ -1668,7 +1841,7 @@ function Surroundings() {
   return (
     <group>
       {/* diorama bloğu: çim + katmanlı toprak kesiti (üst toprak, alt toprak, taşlı katman) */}
-      <RoundedBox args={[ISLAND_W + 0.08, 0.14, ISLAND_L + 0.08]} radius={0.04} smoothness={2} position={[ISLAND_CX, -0.06, 0]} castShadow receiveShadow><meshStandardMaterial color="#6c873a" roughness={0.97} {...surfProps('grass')} /></RoundedBox>
+      <RoundedBox args={[ISLAND_W + 0.08, 0.14, ISLAND_L + 0.08]} radius={0.04} smoothness={2} position={[ISLAND_CX, -0.06, 0]} castShadow receiveShadow><meshStandardMaterial color="#568342" roughness={0.97} {...surfProps('grass')} /></RoundedBox>
       <Box size={[ISLAND_W - 0.02, 1.48, ISLAND_L - 0.02]} pos={[ISLAND_CX, -0.86, 0]} color="#5a4835" rough={1} shadow={false} />
       <Cliffs />
       <Inst items={d.rocks}><icosahedronGeometry args={[1, 0]} /><meshStandardMaterial roughness={1} flatShading /></Inst>
@@ -1732,6 +1905,7 @@ function Surroundings() {
       <LampPost x={7.45} z={8.8} />
       <Signpost tex={signTex} />
 
+      <FlowerPlots />
       <GardenBeds />
       <Wheelbarrow pos={[6.3, 0, 5.9]} rot={0.7} />
       <Pond pos={[-7.4, 0, 8.0]} />
@@ -1766,7 +1940,7 @@ export default function GreenhouseModel({ alerts = [] }) {
   const ventAngle = 0.55;
   return (
     <group position={[-ISLAND_CX, 0, 0]}>{/* ada ekranda ortalanır, sera sağda kalır */}
-      <Environment resolution={128} frames={1} environmentIntensity={0.4}>
+      <Environment resolution={128} frames={1} environmentIntensity={0.23}>
         <Lightformer form="rect" intensity={2.4} position={[0, 8, 0]} rotation-x={Math.PI / 2} scale={[24, 24, 1]} />
         <Lightformer form="rect" intensity={1.6} position={[-12, 4, 0]} rotation-y={Math.PI / 2} scale={[24, 8, 1]} />
         <Lightformer form="rect" intensity={1.4} position={[12, 4, 6]} rotation-y={-Math.PI / 2} scale={[24, 8, 1]} />
