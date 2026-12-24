@@ -25,8 +25,7 @@ class AlarmService:
         self._acked = {}  # shortcut: kayıt oynatılırken "gördüm" onayı yalnız bellekte; kabin bağlanınca alarm_events kullanılır
 
     def _predict(self, end_date):
-        r = self.forecaster.predict(self.source.window(end_date))
-        return {**r, "recorded": r["as_of"], "as_of": self.source.shown_at(r["as_of"])}
+        return self.forecaster.predict(self.source.window(end_date))
 
     async def forecast(self, end_date=None):
         try:
@@ -67,7 +66,7 @@ class AlarmService:
         for s, e in blocks(alarm_series(preds, times)):
             is_open = e == len(times) - 1
             i = int(times[s].timestamp() // 3600)
-            out.append({"id": i, "opened_at": self.source.shown_at(times[s]), "closed_at": None if is_open else self.source.shown_at(times[e + 1]),
+            out.append({"id": i, "opened_at": times[s].isoformat(), "closed_at": None if is_open else times[e + 1].isoformat(),
                         "priority": alarm_priority(True, leaf, datetime.now(timezone.utc)) if is_open else "normal",
                         "min_pred_vpd": round(float(preds[s:e + 1].min()), 3), "acknowledged_at": self._acked.get(i)})
         return out[::-1]

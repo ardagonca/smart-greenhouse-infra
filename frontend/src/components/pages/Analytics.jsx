@@ -186,7 +186,7 @@ export default function Analytics() {
             <div className="an-num">
               <b>{hasRisk ? fmt(peak) : sV ? fmt(Number(sV.avg.toFixed(2))) : '--'}</b>
               <small>{hasRisk ? 'dönemin en yüksek skoru' : 'kPa ort.'}</small>
-              {!hasRisk && <span className="an-legend"><i className="o" />Çok nemli (&lt;0,45) <i className="g" />Referans (0,8–1,2) <i className="s" />Diğer</span>}
+              {!hasRisk && <span className="an-legend"><i className="o" />Çok nemli (&lt;{fmt(VPD_ALARM)}) <i className="g" />Referans (0,8–1,2) <i className="s" />Diğer</span>}
             </div>
             <div className="an-hero-chart" role="img" aria-label={hasRisk ? `Risk skoru grafiği, en yüksek ${fmt(peak)}` : `VPD grafiği, ${vpds.length} saatin ${humid} tanesi ${fmt(VPD_ALARM)} kPa altında`}>
               <ResponsiveContainer width="100%" height="100%">

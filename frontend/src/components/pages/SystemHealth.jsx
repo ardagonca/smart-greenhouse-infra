@@ -53,14 +53,13 @@ async function probe(sensorAt) {
 
   // Oynatılan marul kaydı
   if (cond.e) r.record = down('Kayıt');
-  else r.record = { state: 'ok', detail: `Oynatılan an: ${recordedText(cond.v.data.recorded)}. Canlı ölçüm değildir.`, since: new Date(cond.v.data.time), sinceLabel: 'Gösterilen an' };
+  else r.record = { state: 'ok', detail: `Oynatılan an: ${recordedText(cond.v.data.time)}. Canlı ölçüm değildir.` };
 
   // Tahmin modeli
   if (ml.e) r.model = down('Tahmin modeli');
   else if (ml.v?.status && ml.v.status !== 'success') r.model = { state: 'bad', detail: ml.v.message || 'Model tahmin üretemedi.', action: 'Modeli eğitmek için: python -m app.ml.forecast' };
   else {
-    const t = ml.v?.as_of ? new Date(ml.v.as_of) : null;
-    r.model = { state: 'ok', detail: '6 saatlik VPD tahmini üretiliyor.', since: t, sinceLabel: 'Veri zamanı' };
+    r.model = { state: 'ok', detail: `6 saatlik VPD tahmini üretiliyor. Son girdi: ${recordedText(ml.v.as_of)}.` };
   }
 
   // Arayüze akan veri (App'in WebSocket + dakikalık yenilemesi)
@@ -195,7 +194,7 @@ export default function SystemHealth({ sensorData }) {
                     <span className="sh-when-v">{ageText(i.since, now)}</span>
                     <span className="sh-muted">{i.sinceLabel || 'Son veri'}</span>
                   </>
-                ) : <span className="sh-muted">Zaman bilgisi yok</span>}
+                ) : null}
               </div>
             </div>
             <div className="sh-body">
@@ -210,7 +209,7 @@ export default function SystemHealth({ sensorData }) {
       <ModelComparison />
 
       <p className="sh-note sh-muted">
-        Veri kaynağı: 3. Otonom Sera Yarışması, Wageningen Üniversitesi, Bleiswijk 2022 (doi.org/10.4121/21960932, CC BY 4.0). Saatler korunur, tarih bugüne kaydırılır.
+        Veri kaynağı: 3. Otonom Sera Yarışması, Wageningen Üniversitesi, Bleiswijk 2022 (doi.org/10.4121/21960932, CC BY 4.0). Tarihler kaydın gerçek tarihleridir.
         Sayfa her 60 saniyede bir kendini yeniler (sekme gizliyken durur).
       </p>
     </main>

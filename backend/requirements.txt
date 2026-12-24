@@ -14,3 +14,4 @@ torch
 Pillow
 python-multipart
 onnxruntime==1.19.2
+onnx==1.16.2  # yalniz tahmin modelini disa aktarirken
