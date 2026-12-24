@@ -1,8 +1,30 @@
 import { API, sharedJson } from '../../api';
 import React, { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useThree } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
-import GreenhouseModel from './GreenhouseModel';
+import GreenhouseModel, { GREENHOUSE_X } from './GreenhouseModel';
+import './ModelViewer.css';
+
+function ViewControls({ close, rotating }) {
+  const controls = useRef();
+  const { camera, size, invalidate } = useThree();
+  useLayoutEffect(() => {
+    const orbit = controls.current;
+    const aspect = size.width / size.height;
+    const distance = close ? Math.max(32, 31 / aspect) : Math.max(119, 148 / aspect);
+    orbit.target.set(close ? GREENHOUSE_X : 0, close ? 0.65 : 1.3, 0);
+    camera.position.set(...(close ? [0.78, 0.64, 1] : [-0.56, 0.83, 1]))
+      .setLength(distance).add(orbit.target);
+    orbit.update();
+    invalidate();
+  }, [close, camera, size.width, size.height, invalidate]);
+
+  return (
+    <OrbitControls ref={controls} makeDefault enablePan={false}
+      minDistance={close ? 12 : 35} maxDistance={Math.max(220, 170 * size.height / size.width)}
+      maxPolarAngle={Math.PI / 2.1} autoRotate={rotating} autoRotateSpeed={1.2} />
+  );
+}
 
 function Loader() {
   return (
@@ -86,7 +108,7 @@ function Sun() {
   }, []);
   return (
     <directionalLight
-      ref={ref} position={[-8, 14, -4]} color="#ffe8c4" intensity={3.9} castShadow
+      ref={ref} position={[-13, 16, 6]} color="#fff0d5" intensity={3.45} castShadow
       shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.03} shadow-radius={2} shadow-blurSamples={16}
     />
   );
@@ -123,6 +145,7 @@ function ThreeDModel({ active = true, aiRisk, live = true }) {
     return () => clearInterval(id);
   }, [live]);
   const alerts = useMemo(() => modelAlerts(aiRisk, alarms), [aiRisk, alarms]);
+  const [close, setClose] = useState(false);
   const [isRotating, setIsRotating] = useState(false); // açılışta sabit referans açısı; oynat düğmesiyle döner
   // Verdify API: sera adı, aktif ürün, bugünkü enerji. Olmayan alan '--' gösterilir (sabit/uydurma değer yok)
   const [info, setInfo] = useState(null);
@@ -146,33 +169,29 @@ function ThreeDModel({ active = true, aiRisk, live = true }) {
   );
 
   return (
-    <div className="center-col" style={{position: 'relative', height: '100%', display: 'flex', flexDirection: 'column', background: 'radial-gradient(ellipse at 50% 30%, #f3f4f0 0%, #dfe2da 55%, #c6cbc0 100%)', overflow: 'hidden', borderRadius: '20px'}}>
-      
-      {/* Play/Pause Button */}
-      <button 
-        onClick={() => setIsRotating(!isRotating)}
-        style={{
-          position: 'absolute', top: '16px', right: '16px', zIndex: 10,
-          background: 'rgba(255,255,255,0.9)', border: 'none', borderRadius: '50%',
-          width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-          cursor: 'pointer', boxShadow: '0 4px 10px rgba(0,0,0,0.1)', color: '#0f172a'
-        }}
-        title={isRotating ? "Dönmeyi Durdur" : "Döndür"}
-      >
-        {isRotating ? (
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
-        ) : (
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-        )}
-      </button>
-
-      <div style={{flex: 1, width: '100%', position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 0}}>
+    <div className="center-col model-viewer" data-close={close}>
+      <div className="model-toolbar">
+        <div role="group" aria-label="Kamera görünümü">
+          <button aria-pressed={!close} onClick={() => setClose(false)}>Genel</button>
+          <button aria-pressed={close} onClick={() => setClose(true)}>Sera</button>
+        </div>
+        <button onClick={() => setIsRotating(!isRotating)}
+          title={isRotating ? "Dönmeyi Durdur" : "Döndür"}
+        >
+          {isRotating ? (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+          ) : (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+          )}
+        </button>
+      </div>
+      <div className="model-stage">
         <ErrorBoundary>
           <Canvas 
             shadows="variance"
             frameloop={active ? (isRotating ? 'always' : 'demand') : 'never'} // sekme gizliyse hiç, dönme durunca yalnız sürükleyince çizilir (türbinler de durur)
-            dpr={[1, 1.25]} // sabit: değişen çözünürlük her harekette efekt hedeflerini yeniden ayırıp takılma yapıyordu
-            camera={{ position: [-44, 72, 112], fov: 28, near: 1, far: 500 }} // önden-soldan ~32° yukarıdan hafif perspektif (referans diorama açısı)
+            dpr={[1, 1.75]} // sabit: değişen çözünürlük her harekette efekt hedeflerini yeniden ayırıp takılma yapıyordu
+            camera={{ position: [-44, 72, 112], fov: 28, near: 1, far: 900 }} // önden-soldan ~32° yukarıdan hafif perspektif (referans diorama açısı)
             gl={{ powerPreference: 'default', antialias: true, alpha: true, failIfMajorPerformanceCaveat: false }}
             onCreated={({ gl }) => {
               gl.toneMappingExposure = 1.02;
@@ -183,21 +202,12 @@ function ThreeDModel({ active = true, aiRisk, live = true }) {
             }}
           >
             
-            <hemisphereLight args={["#c4dcff", "#4d5c33", 0.3]} />
+            <hemisphereLight args={["#c4dcff", "#516a55", 0.48]} />
             <Sun />
             <directionalLight position={[-4, 5, 10]} color="#a8c8ff" intensity={0.35} />
-            <directionalLight position={[9, 6, 8]} color="#ffe2c4" intensity={0.7} />
+            <directionalLight position={[9, 6, 8]} color="#ffe2c4" intensity={0.44} />
 
-            <OrbitControls
-              makeDefault
-              enablePan={false}
-              target={[0, 1, 0]}
-              minDistance={35}
-              maxDistance={220}
-              maxPolarAngle={Math.PI / 2.1}
-              autoRotate={isRotating}
-              autoRotateSpeed={1.2}
-            />
+            <ViewControls close={close} rotating={isRotating} />
 
             <Suspense fallback={<Loader />}>
               <GreenhouseModel alerts={alerts} />
@@ -206,12 +216,12 @@ function ThreeDModel({ active = true, aiRisk, live = true }) {
         </ErrorBoundary>
       </div>
       
-      <div className="overlay-info" style={{zIndex: 1, pointerEvents: 'none', position: 'absolute', bottom: 0, width: '100%', background: 'linear-gradient(to top, #c6cbc0, transparent)'}}>
+      <div className="overlay-info">
         <div>
           <h2>{info?.name || 'Sera'}</h2>
           <p style={{color: 'var(--text-muted)', fontSize: '0.9rem'}}>{crop?.zone ? `Bölge: ${crop.zone[0].toUpperCase()}${crop.zone.slice(1)}` : 'Verdify'}</p>
 
-          <div style={{display: 'flex', gap: '24px', marginTop: '16px', fontSize: '0.85rem', flexWrap: 'wrap'}}>
+          <div style={{display: 'flex', gap: '8px 20px', marginTop: '12px', fontSize: '0.85rem', flexWrap: 'wrap'}}>
             {field('Ürün', crop && [crop.name, crop.variety].filter(Boolean).join(' · '))}
             {field('Ekim tarihi', crop?.planted_date && new Date(crop.planted_date).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', year: 'numeric' }))}
             {field('Evre', crop?.stage && (STAGE[crop.stage] || crop.stage))}

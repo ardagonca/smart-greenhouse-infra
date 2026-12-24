@@ -1,0 +1,98 @@
+.center-col.model-viewer {
+  --text-main: #123e35;
+  --text-muted: #48665e;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(ellipse at 49% 44%, #fffdf1, #e4f2e9 57%, #c1ded8);
+  box-shadow: inset 0 0 0 1px #15584b10, var(--shadow-card);
+  container-type: inline-size;
+}
+
+.model-toolbar, .model-toolbar > div, .model-toolbar button {
+  display: flex;
+  align-items: center;
+}
+
+.model-toolbar {
+  justify-content: space-between;
+  padding: 16px 18px 0;
+}
+
+.model-toolbar > div, .model-toolbar > button {
+  background: #ffffffdf;
+  box-shadow: 0 2px 8px #16433414;
+  border-radius: 24px;
+  padding: 4px;
+}
+
+.model-toolbar button {
+  justify-content: center;
+  border: 0;
+  color: var(--text-main);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 24px;
+  transition: background 160ms, transform 160ms;
+}
+
+.model-toolbar > button { width: 42px; height: 42px; }
+.model-toolbar div button { padding: 8px 18px; background: transparent; }
+.model-toolbar button:hover { background: #d9f2e4; }
+.model-toolbar button:active { transform: scale(.96); }
+.model-toolbar button[aria-pressed="true"] { background: #126252; color: white; }
+
+.model-stage {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  cursor: grab;
+}
+
+.model-stage:active { cursor: grabbing; }
+
+.model-viewer .overlay-info {
+  position: static;
+  background: linear-gradient(transparent, #f6fcf9ab);
+  padding: 8px 24px 22px;
+  gap: 12px;
+  color: var(--text-main);
+}
+
+.model-viewer h2 { margin-bottom: 0; }
+.model-viewer .overlay-info > div:last-child { flex-shrink: 0; }
+
+@container (max-width: 520px) {
+  .model-viewer .overlay-info { padding: 8px 14px 16px; }
+  .model-viewer h2 { font-size: 1.25rem; }
+}
+
+@media (max-width: 1200px) {
+  .center-col.model-viewer { min-height: 500px; }
+}
+
+.model-viewer[data-close="false"] canvas {
+  filter: drop-shadow(0 14px 12px #173e3438);
+}
+
+.model-viewer[data-close="true"] .model-stage {
+  position: absolute;
+  inset: 0;
+}
+
+.model-viewer[data-close="true"] .model-toolbar {
+  position: relative;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.model-viewer[data-close="true"] .model-toolbar > * { pointer-events: auto; }
+
+.model-viewer[data-close="true"] .overlay-info {
+  margin-top: auto;
+  z-index: 1;
+  background: #f4fcf7eb;
+  backdrop-filter: blur(12px);
+  pointer-events: none;
+}
