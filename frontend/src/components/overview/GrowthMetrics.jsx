@@ -1,12 +1,14 @@
-import { API, seraToday, sharedJson, VPD_ALARM } from '../../api';
+import { API, sharedJson, VPD_ALARM } from '../../api';
 import React, { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import Calendar from 'react-calendar';
 import './Calendar.css';
 
-export default function GrowthMetrics({ sensorData, selectedDate, setSelectedDate }) {
+export default function GrowthMetrics({ sensorData, isToday, selectedDate, setSelectedDate }) {
   const [mounted, setMounted] = useState(false);
   const [showCalendar, setShowCalendar] = useState(false);
+  const [span, setSpan] = useState(null); // kayıtta verisi olan ilk ve son gün
+  useEffect(() => { sharedJson(`${API}/api/greenhouse/info`).then(j => setSpan(j.data)).catch(() => {}); }, []);
   const calendarRef = useRef(null);
   const barRef = useRef(null);
   const [calPos, setCalPos] = useState({ top: 0, right: 0 });
@@ -42,11 +44,10 @@ export default function GrowthMetrics({ sensorData, selectedDate, setSelectedDat
     };
   }, [calendarRef]);
 
-  const isToday = selectedDate === seraToday();
-  
   const [trends, setTrends] = useState([]);
 
   useEffect(() => {
+    if (!selectedDate) return;
     const load = () => sharedJson(`${API}/api/trends/date?date=${selectedDate}`)
       .then(json => {
         if (json && json.data) {
@@ -94,7 +95,7 @@ export default function GrowthMetrics({ sensorData, selectedDate, setSelectedDat
   }
   
   const getDisplayLabel = () => {
-    if (isToday) return 'Bugün';
+    if (isToday) return 'Oynatılan gün';
     return new Date(selectedDate).toLocaleDateString('tr-TR', { weekday: 'long' });
   };
 
@@ -134,7 +135,11 @@ export default function GrowthMetrics({ sensorData, selectedDate, setSelectedDat
           <div ref={calendarRef} style={{ position: 'fixed', top: calPos.top, right: calPos.right, zIndex: 1000 }}>
             <Calendar
               onChange={handleDateChange}
-              value={new Date(selectedDate)}
+              value={new Date(`${selectedDate}T00:00`)}
+              minDate={span ? new Date(`${span.first_day}T00:00`) : undefined}
+              maxDate={span ? new Date(`${span.last_day}T00:00`) : undefined}
+              minDetail="year"
+              locale="tr-TR"
               calendarType="gregory"
             />
           </div>,

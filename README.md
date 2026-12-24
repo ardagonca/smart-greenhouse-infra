@@ -4,7 +4,7 @@
 
 Örtü altı marul yetiştiriciliğinde yüksek nem kaynaklı hastalık riskini **belirtiler ortaya çıkmadan** öngörmeyi ve yaprak fotoğrafındaki bulguyla birleştirmeyi amaçlayan bir prototip (TÜBİTAK 1002-A önerisinin yazılım altyapısı).
 
-Kabin ve sensör düğümleri kurulana kadar sistem, gerçek bir marul serasının **2022 kaydını** oynatır (3. Otonom Sera Yarışması, Wageningen Üniversitesi, Bleiswijk, Hollanda; 6 bölme × 2 deney, 5 dakikalık ölçüm). Kaydın saati korunur, tarihi bugüne kaydırılır; arayüz her yerde gerçek kayıt tarihini gösterir. Canlı veri akışı yoktur.
+Kabin ve sensör düğümleri kurulana kadar sistem, gerçek bir marul serasının **2022 kaydını** oynatır (3. Otonom Sera Yarışması, Wageningen Üniversitesi, Bleiswijk, Hollanda; 6 bölme × 2 deney, 5 dakikalık ölçüm). Günün saati gerçek saatle birlikte ilerler; arayüzdeki tüm tarihler kaydın kendi tarihleridir ve takvimden yalnız verisi olan günler (3 Şubat – 17 Mart 2022) seçilebilir. Canlı veri akışı yoktur.
 
 ## Mimari
 

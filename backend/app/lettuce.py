@@ -1,7 +1,8 @@
 """Marul serası kaydı (Wageningen, Bleiswijk, 2022): eğitim verisi ve kabin kurulana kadar arayüzün veri kaynağı.
 
-Kayıt, saatleri korunup tarihi tam gün kaydırılarak bugünmüş gibi oynatılır: serada saat 14:05 ise kayıttaki bir günün 14:05'i görünür.
-Gerçek tarih her yanıtta `recorded` alanıyla verilir. Kaynak ve lisans: lettuce_data.py (CC BY 4.0).
+Kayıt gün gün oynatılır: serada saat şimdi 14:05 ise kayıttaki bir günün 14:05'i "şu an" sayılır.
+Yanıtlardaki tüm zamanlar kaydın gerçek tarihidir (2022).
+Kaynak ve lisans: lettuce_data.py (CC BY 4.0).
 Kayıtta olmayan değerler (enerji sayacı, yağış olasılığı, lamba ve sisleme durumu) uydurulmaz; None döner.
 """
 import functools
@@ -74,54 +75,44 @@ def _r(v, n=1):
 class LettuceReplay:
     recorded = True  # geçmiş kayıt: alarm geçişleri veritabanına yazılmaz
 
-    def _shift(self, now=None):
-        """(şu an yerel dilimsiz, 5 dk'ya yuvarlı; kaydı bugüne taşıyan gün farkı)."""
+    def _now(self, now=None):
+        """Gerçek saat -> kayıtta "şu an" sayılan an (yerel, dilimsiz, 5 dk'ya yuvarlı)."""
         now = (now or pd.Timestamp.now(tz=TZ)).tz_localize(None).floor("5min")
         h = harvests()[EXP, TEAM]
         first = pd.Timestamp(h["planted"]) + pd.Timedelta(days=WARMUP_D)
         n = (pd.Timestamp(h["harvested"]) - first).days
-        day = first + pd.Timedelta(days=(now.normalize() - ANCHOR).days % n)
-        return now, now.normalize() - day
+        return first + pd.Timedelta(days=(now.normalize() - ANCHOR).days % n) + (now - now.normalize())
 
     def _past(self, team=TEAM, now=None):
-        """Kaydın 'şu ana' kadarki kısmı, bugünün tarihlerine kaydırılmış."""
-        now, sh = self._shift(now)
-        d = season(EXP, team).loc[:now - sh]
-        return d.set_axis(d.index + sh)
+        """Kaydın 'şu ana' kadarki kısmı."""
+        return season(EXP, team).loc[:self._now(now)]
 
-    def _weather(self, now=None):
-        now, sh = self._shift(now)
-        d = weather()[EXP].loc[:now - sh]
-        return d.set_axis(d.index + sh)
+    def _weather(self):
+        return weather()[EXP].loc[:self._now()]
+
+    def _until(self, date):
+        """Seçilen günü kapsayan kayıt: bugünse şu ana kadar, diğer günlerde (sonrakiler dahil) tamamı."""
+        return self._past() if pd.Timestamp(date) == self._now().normalize() else season(EXP, TEAM)
 
     def window(self, end_date=None, hours=72):
-        """Tahmin girdisi: saatlik, KAYDIN KENDİ tarihleriyle (gün doğumu gibi mevsim hesapları doğru kalsın);
-        içinde bulunulan (tamamlanmamış) saat hariç. end_date: gösterilen takvimde o günün sonuna kadar."""
-        now, sh = self._shift()
-        d = self._past()
-        end = min(now.floor("h"), pd.Timestamp(end_date) + pd.Timedelta(days=1)) if end_date else now.floor("h")
+        """Tahmin girdisi: saatlik; tamamlanmamış saat hariç. end_date: o yerel günün sonuna kadar."""
+        d, end = self._past(), self._now().floor("h")
+        if end_date and pd.Timestamp(end_date) != end.normalize():
+            d, end = self._until(end_date), pd.Timestamp(end_date) + pd.Timedelta(days=1)
         d = d[(d.index < end) & (d.index >= end - pd.Timedelta(hours=hours))]
         if d.empty:
             raise ValueError("Bu tarih için kayıt yok")
-        return hourly(d.set_axis(d.index - sh))
-
-    def recorded_at(self, t):
-        """Gösterilen anın gerçek kayıt zamanı."""
-        return (pd.Timestamp(t) - self._shift()[1]).isoformat()
-
-    def shown_at(self, t):
-        """window() zamanı -> ekranda gösterilen an."""
-        return (pd.Timestamp(t).tz_localize(None) + self._shift()[1]).tz_localize(TZ, ambiguous=True, nonexistent="shift_forward").isoformat()
+        return hourly(d)
 
     # ---------- Overview ----------
     def latest_conditions(self):
         d = self._past()
         r = d.iloc[-1]
-        return {"time": d.index[-1].tz_localize(TZ).isoformat(), "recorded": self.recorded_at(d.index[-1]), "temperature": _f(r.temp),
+        return {"time": d.index[-1].tz_localize(TZ).isoformat(), "temperature": _f(r.temp),
                 "humidity": _r(r.hum), "vpd": _r(r.vpd, 2), "dew_point": _f(dew_c(r.temp, r.hum)), "co2_ppm": _r(r.co2, 0)}
 
     def _day(self, date):
-        d = self._past()
+        d = self._until(date)
         return d[d.index.strftime("%Y-%m-%d") == date]
 
     def daily_average(self, date):
@@ -129,7 +120,7 @@ class LettuceReplay:
         if d.empty:
             return None
         m = d[["temp", "hum", "vpd", "co2"]].mean()
-        return {"recorded": self.recorded_at(d.index[0]), "temperature": _f(m.temp), "humidity": _r(m.hum), "vpd": _r(m.vpd, 2),
+        return {"time": d.index[0].tz_localize(TZ).isoformat(), "temperature": _f(m.temp), "humidity": _r(m.hum), "vpd": _r(m.vpd, 2),
                 "dew_point": _f(dew_c(m.temp, m.hum)), "co2_ppm": _r(m.co2, 0)}
 
     def daily_trends(self, date):
@@ -143,9 +134,10 @@ class LettuceReplay:
 
     def info(self):
         h = harvests()[EXP, TEAM]
-        now, sh = self._shift()
-        age = (now - sh - pd.Timestamp(h["planted"])).days
-        return {"name": "Marul serası", "recorded": self.recorded_at(now), "source": "Wageningen Üniversitesi, Bleiswijk (Hollanda)",
+        now = self._now()
+        age = (now - pd.Timestamp(h["planted"])).days
+        return {"name": "Marul serası", "time": now.isoformat(), "first_day": h["planted"], "last_day": str((pd.Timestamp(h["harvested"]) - pd.Timedelta(days=1)).date()),
+                "source": "Wageningen Üniversitesi, Bleiswijk (Hollanda)",
                 "crop": {"name": "Marul", "zone": ZONES[TEAM], "planted_date": h["planted"], "day": age,
                          "days_total": (pd.Timestamp(h["harvested"]) - pd.Timestamp(h["planted"])).days}}
 
@@ -154,7 +146,7 @@ class LettuceReplay:
         d = self._weather()
         r = d.iloc[-1]
         sector = math.log2(r.wdir) if r.wdir > 0 else math.nan  # 1=K, 2=KD, 4=D ... 128=KB (8 yön; 18 Şubat 2022 batı fırtınası 64 ve 32 verir)
-        return {"time": d.index[-1].tz_localize(TZ).isoformat(), "recorded": self.recorded_at(d.index[-1]), "temperature_c": _r(r.temp),
+        return {"time": d.index[-1].tz_localize(TZ).isoformat(), "temperature_c": _r(r.temp),
                 "humidity": _r(r.hum), "wind_speed_kmh": _r(r.wind * 3.6), "wind_direction_deg": sector * 45 if float(sector).is_integer() else None,
                 "raining": bool(r.rain), "solar_irradiance_w_m2": _r(r.solar, 0)}
 
@@ -162,7 +154,7 @@ class LettuceReplay:
         """day: son 24 saat saatlik ortalama; week/month: günlük tepe değeri (ortalama geceyi de içerdiği için düz çizgi çıkıyordu)."""
         s = self._weather()["solar"].dropna()
         if rng in ("week", "month"):
-            d = s[s.index < self._shift()[0].normalize()].resample("D").max().tail(7 if rng == "week" else 30)
+            d = s[s.index < self._now().normalize()].resample("D").max().tail(7 if rng == "week" else 30)
             return [{"time": i.strftime("%m-%d"), "value": _r(v)} for i, v in d.items()]
         return [{"time": i.strftime("%H:%M"), "value": _r(v)} for i, v in s.resample("h").mean().dropna().tail(24).items()]
 
@@ -219,7 +211,7 @@ class LettuceReplay:
                 "zones": [{"id": k, "name": ZONES[k], "temperature_c": _r(r.temp), "humidity_pct": _r(r.hum), "vpd_kpa": _r(r.vpd, 2)} for k, r in cur.items()],
                 "facility": {"temperature_c": _r(me.temp), "humidity_pct": _r(me.hum), "vpd_kpa": _r(me.vpd, 2), "co2_ppm": _r(me.co2, 0),
                              "dew_point_c": _r(dew_c(me.temp, me.hum)), "solar_irradiance_w_m2": self.weather_latest()["solar_irradiance_w_m2"]},
-                "logs": self._events(), "recorded": self.recorded_at(last.index[-1]), "time": last.index[-1].tz_localize(TZ).isoformat()}
+                "logs": self._events(), "time": last.index[-1].tz_localize(TZ).isoformat()}
 
 
 lettuce = LettuceReplay()
@@ -227,13 +219,16 @@ lettuce = LettuceReplay()
 
 def _selftest():
     now = pd.Timestamp("2026-12-24 14:07", tz=TZ)
-    t, sh = lettuce._shift(now)
-    assert t == pd.Timestamp("2026-12-24 14:05") and t - sh == pd.Timestamp("2022-02-17 14:05")
-    d = lettuce._past(now=now)
-    assert d.index[-1] == t, "gelecek sızmamalı"
+    t = lettuce._now(now)
+    assert t == pd.Timestamp("2022-02-17 14:05")
+    assert lettuce._past(now=now).index[-1] == t, "gelecek sızmamalı"
     n = (pd.Timestamp("2022-03-18") - pd.Timestamp("2022-02-17")).days
-    assert lettuce._shift(now + pd.Timedelta(days=n))[0] - lettuce._shift(now + pd.Timedelta(days=n))[1] == pd.Timestamp("2022-02-17 14:05"), "döngü başa dönmeli"
-    assert lettuce._shift(now - pd.Timedelta(days=1))[0] - lettuce._shift(now - pd.Timedelta(days=1))[1] == pd.Timestamp("2022-03-17 14:05")
+    assert lettuce._now(now + pd.Timedelta(days=n)) == t, "döngü başa dönmeli"
+    assert lettuce._now(now - pd.Timedelta(days=1)) == pd.Timestamp("2022-03-17 14:05")
+    i = lettuce.info()
+    assert lettuce.daily_average(i["first_day"]) and lettuce.daily_average(i["last_day"]) and not lettuce.daily_average("2022-03-18")
+    today = str(lettuce._now().date())
+    assert lettuce.window(today).index[-1].tz_localize(None) < lettuce._now(), "bugün seçilince gelecek sızmamalı"
     r = climate()[EXP, TEAM].dropna(subset=["vpd"]).iloc[1000]
     assert abs(rh_from(r.temp, r.vpd) - r.hum) < 0.1
     assert len(harvests()) == 12 and all(len(season(*k)) > 5000 for k in harvests())

@@ -226,7 +226,7 @@ function ThreeDModel({ active = true, aiRisk, live = true }) {
 
         <div style={{textAlign: 'right'}}>
           <div style={{color: 'var(--text-muted)', fontSize: '0.85rem'}}>Geçmiş kayıt, canlı değil</div>
-          <div style={{fontSize: '1.25rem', fontWeight: '700'}}>{recordedText(info?.recorded) || '--'}</div>
+          <div style={{fontSize: '1.25rem', fontWeight: '700'}}>{recordedText(info?.time) || '--'}</div>
         </div>
       </div>
     </div>
