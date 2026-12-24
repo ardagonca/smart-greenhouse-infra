@@ -1,15 +1,19 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { API, SERA_TZ, sharedJson } from '../../api';
 
 const fmt = (t) => new Date(t).toLocaleString('tr-TR', { timeZone: SERA_TZ, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
-export default function Alerts({ aiRisk }) {
-  const [history, setHistory] = useState([]);
+export default function Alerts({ aiRisk, date }) {
+  const current = useRef(date);
+  // date: takvimden seçilen gün (yalnız o günün alarmları); yoksa oynatılan ana kadarki son 5 alarm
+  const [loaded, setLoaded] = useState({ rows: [] }); // hangi günün listesi olduğu birlikte tutulur: eski günün geç yanıtı gösterilmesin
   const loadHistory = useCallback(() => {
-    sharedJson(`${API}/api/alarms?limit=5`, 5000).then(d => Array.isArray(d) && setHistory(d)).catch(() => {});
-  }, []);
-  useEffect(() => { loadHistory(); const t = setInterval(loadHistory, 60000); return () => clearInterval(t); }, [loadHistory]);
-  const ack = (id) => fetch(`${API}/api/alarms/${id}/ack`, { method: 'POST' }).then(() => sharedJson.clear()).then(loadHistory).catch(() => {});
+    sharedJson(`${API}/api/alarms?limit=5${date ? `&date=${date}` : ''}`, 5000).then(d => Array.isArray(d) && current.current === date && setLoaded({ date, rows: d })).catch(() => {});
+  }, [date]);
+  useEffect(() => { current.current = date; loadHistory(); const t = setInterval(loadHistory, 60000); return () => clearInterval(t); }, [loadHistory, date]);
+  const ready = loaded.date === date;
+  const history = ready ? loaded.rows : [];
+  const ack = (id) => fetch(`${API}/api/alarms/${id}/ack${date ? `?date=${date}` : ''}`, { method: 'POST' }).then(() => sharedJson.clear()).then(loadHistory).catch(() => {});
 
   // Determine risk level based on probability
   let riskLevel = 'loading';
@@ -77,9 +81,10 @@ export default function Alerts({ aiRisk }) {
         <p className="ov-sub">Mildiyö enfeksiyon koşulu yok · günün en yüksek nemi %{String(inf.max_rh).replace(".", ",")} (ıslaklık eşiği %90)</p>
       ))}
 
+      {date && ready && !history.length && riskLevel !== 'loading' && <p className="ov-sub">Bu gün alarm yok</p>}
       {history.length > 0 && (
         <div className="ov-hist-list">
-          <span>Kayıttaki alarmlar</span>
+          <span>{date ? 'Bu günün alarmları' : 'Kayıttaki alarmlar'}</span>
           {history.map(a => (
             <div key={a.id} className="ov-hist-row">
               <span>

@@ -1,4 +1,4 @@
-import { API, recordedText } from '../../api';
+import { API, periodText, recordedText, shortDay } from '../../api';
 import React, { useState, useEffect } from 'react';
 import { MapContainer, TileLayer, Marker, ZoomControl, Polygon, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
@@ -8,6 +8,8 @@ import { cardIn, CountUp, Reveal } from '../../motionKit';
 import 'leaflet/dist/leaflet.css';
 import './WeatherMap.css';
 import '../overview/OverviewCards.css';
+
+const trendLabel = (t) => (String(t).length > 10 ? t.slice(11, 16) : shortDay(String(t))); // saatlik satır: saat, günlük satır: gün
 
 export default function WeatherMap({ sensorData }) {
   const [weatherData, setWeatherData] = useState(null);
@@ -24,13 +26,16 @@ export default function WeatherMap({ sensorData }) {
     return null;
   };
   
-  const RANGE = { 'REAL TIME': 'day', WEEKLY: 'week', MONTHLY: 'month' };
+  const RANGE = { 'REAL TIME': 'day', WEEKLY: 'week', ALL: 'all' };
   const [solarTrend, setSolarTrend] = useState([]);
   const [dewTrend, setDewTrend] = useState([]);
 
   useEffect(() => {
+    let stale = false; // eski aralığın geç yanıtı yeni düğmenin altında görünmesin
+    setSolarTrend([]);
     fetch(`${API}/api/weather/solar-trend?range=${RANGE[pollutionTab]}`)
-      .then(r => r.json()).then(j => setSolarTrend(j.data || [])).catch(() => setSolarTrend([]));
+      .then(r => r.json()).then(j => { if (!stale) setSolarTrend(j.data || []); }).catch(() => {});
+    return () => { stale = true; };
   }, [pollutionTab]);
 
   useEffect(() => {
@@ -172,10 +177,10 @@ export default function WeatherMap({ sensorData }) {
           <div className="ov-head">
             <div>
               <h3>Güneş ışınımı</h3>
-              <p className="ov-sub">Dış ortam · W/m²{pollutionTab === 'REAL TIME' ? '' : ' · günlük tepe'}</p>
+              <p className="ov-sub">Dış ortam · {periodText(solarTrend[0]?.time, solarTrend.at(-1)?.time)}{pollutionTab === 'REAL TIME' ? '' : ' · günlük tepe'}</p>
             </div>
             <div className="wm-seg" role="group" aria-label="Zaman aralığı">
-              {[['REAL TIME', 'Anlık'], ['WEEKLY', 'Haftalık'], ['MONTHLY', 'Aylık']].map(([k, label]) => (
+              {[['REAL TIME', '24 saat'], ['WEEKLY', '7 gün'], ['ALL', 'Dikimden beri']].map(([k, label]) => (
                 <button key={k} type="button" aria-pressed={pollutionTab === k} className={pollutionTab === k ? 'on' : ''} onClick={() => setPollutionTab(k)}>{label}</button>
               ))}
             </div>
@@ -192,9 +197,9 @@ export default function WeatherMap({ sensorData }) {
                       <stop offset="95%" stopColor="#f99a4c" stopOpacity={0}/>
                     </linearGradient>
                   </defs>
-                  <XAxis dataKey="time" axisLine={false} tickLine={false} tick={{fill: '#94a3b8', fontSize: 11}} minTickGap={24} />
+                  <XAxis dataKey="time" tickFormatter={trendLabel} axisLine={false} tickLine={false} tick={{fill: '#94a3b8', fontSize: 11}} minTickGap={24} />
                   <YAxis hide domain={['dataMin - 10', 'dataMax + 10']} />
-                  <RechartsTooltip contentStyle={{ borderRadius: 10, border: 'none', boxShadow: '0 6px 20px #0f172a1f', fontSize: 12 }} formatter={(v) => [`${v} W/m²`, 'Işınım']} />
+                  <RechartsTooltip contentStyle={{ borderRadius: 10, border: 'none', boxShadow: '0 6px 20px #0f172a1f', fontSize: 12 }} labelFormatter={trendLabel} formatter={(v) => [`${v} W/m²`, 'Işınım']} />
                   <Area isAnimationActive={false} type="monotone" dataKey="value" stroke="#f47b2f" strokeWidth={2.5} fillOpacity={1} fill="url(#colorValue)" />
                 </AreaChart>
               </ResponsiveContainer>
@@ -240,7 +245,7 @@ export default function WeatherMap({ sensorData }) {
           <div className="ov-head">
             <div>
               <h3>Çiy noktası</h3>
-              <p className="ov-sub">Dış ortam · son 24 saat</p>
+              <p className="ov-sub">Dış ortam · {periodText(dewTrend[0]?.time, dewTrend.at(-1)?.time)}</p>
             </div>
             <div className="legend">
               <span className="dot current"></span> Çiy noktası
@@ -251,8 +256,9 @@ export default function WeatherMap({ sensorData }) {
             <Reveal k={carbonData.length}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={carbonData}>
+                <XAxis dataKey="time" hide />
                 <YAxis hide domain={['auto', 'auto']} />
-                <RechartsTooltip contentStyle={{ borderRadius: 10, border: 'none', boxShadow: '0 6px 20px #0f172a1f', fontSize: 12 }} formatter={(v, n) => [`${v} °C`, n === 'current' ? 'Çiy noktası' : 'Hava']} />
+                <RechartsTooltip contentStyle={{ borderRadius: 10, border: 'none', boxShadow: '0 6px 20px #0f172a1f', fontSize: 12 }} labelFormatter={trendLabel} formatter={(v, n) => [`${v} °C`, n === 'current' ? 'Çiy noktası' : 'Hava']} />
                 <Line isAnimationActive={false} type="monotone" dataKey="current" stroke="#10b981" strokeWidth={2.5} dot={false} />
                 <Line isAnimationActive={false} type="monotone" dataKey="baseline" stroke="#3b82f6" strokeWidth={2.5} dot={false} />
               </LineChart>

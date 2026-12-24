@@ -66,12 +66,12 @@ export default function Overview({ sensorData, aiRisk, active = true }) {
       {/* LEFT COLUMN */}
       <div className="left-col">
         <CurrentConditions sensorData={activeData} isToday={isToday} />
-        <Alerts aiRisk={activeAiRisk} />
+        <Alerts aiRisk={activeAiRisk} date={isToday ? undefined : selectedDate} />
       </div>
 
       {/* CENTER COLUMN (3D Model) */}
       <Suspense fallback={<div className="center-col" style={{ borderRadius: '20px', background: '#dfe2da' }} />}>
-        <ThreeDModel active={active} aiRisk={activeAiRisk} live={isToday} />
+        <ThreeDModel active={active} aiRisk={activeAiRisk} date={isToday ? undefined : selectedDate} />
       </Suspense>
 
       {/* RIGHT COLUMN */}
