@@ -1,6 +1,8 @@
 """API ile birlikte çalışan arka plan döngüleri: veritabanı yeniden bağlanma ve alarm kaydı."""
 import asyncio
 
+from app import notify
+
 
 class Scheduler:
     ALARM_EVERY = 300  # sn
@@ -26,11 +28,13 @@ class Scheduler:
                 print(f"db retry: {type(e).__name__}")
 
     async def _alarm(self):
-        """Alarm geçişlerini arayüzden bağımsız kaydeder (alarm_events)."""
+        """Alarm geçişlerini arayüzden bağımsız kaydeder (alarm_events) ve bildirir."""
         await asyncio.sleep(30)
         while True:
             try:
                 await self.alarms.sync()
+                if notify.enabled:
+                    await self.alarms.notify()
             except Exception as e:
                 print(f"alarm_loop: {e}")
             await asyncio.sleep(self.ALARM_EVERY)

@@ -1,10 +1,16 @@
 """Karar katmanı: VPD tahmini + son yaprak sonucu -> alarm önceliği, öneriler ve alarm olayı kaydı."""
 import asyncio
+import json
+import os
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
+from app import notify
 from app.advice import advise
+from app.lettuce import TZ
 from app.ml.forecast import alarm_series, blocks
 
+NOTIFIED = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "last_notified.json")  # API yeniden başlayınca aynı alarm tekrar gönderilmesin
 LEAF_TTL_H, LEAF_MOIST_MIN = 24, 0.5
 
 
@@ -15,6 +21,17 @@ def alarm_priority(alarm, leaf, now):
         return "none"
     fresh = leaf["time"] is not None and (now - leaf["time"]).total_seconds() <= LEAF_TTL_H * 3600
     return "high" if fresh and leaf["moist_prob"] >= LEAF_MOIST_MIN else "normal"
+
+
+def alarm_text(a, tips, recorded):
+    t = a["opened_at"] if isinstance(a["opened_at"], datetime) else datetime.fromisoformat(a["opened_at"])
+    vpd = f"{a['min_pred_vpd']:.2f}".replace(".", ",")
+    return "\n".join([
+        "Nem alarmı" + (" (yüksek öncelik: yaprakta neme bağlı hastalık belirtisi)" if a["priority"] == "high" else ""),
+        *(["GEÇMİŞ KAYIT, gerçek alarm değil"] if recorded else []),
+        f"Açılış: {t.astimezone(ZoneInfo(TZ)):%d.%m.%Y %H:%M} (sera saati)",
+        f"6 saatlik VPD tahmini en düşük {vpd} kPa",
+        *(f"Öneri: {x}" for x in tips)])
 
 
 class AlarmService:
@@ -58,6 +75,27 @@ class AlarmService:
         if r["status"] == "success":
             pr = alarm_priority(r["alarm_active"], await self.db.latest_leaf(), datetime.now(timezone.utc))
             await self.db.sync_alarm(r["alarm_active"], pr, r["predicted_vpd_6h"])
+
+    async def notify(self, send=notify.send, path=NOTIFIED):
+        """Yeni açılan ya da önceliği yükselen alarmı bir kez bildirir; gönderilemezse sonraki turda yeniden dener.
+        shortcut: alarm olaylarını okur; canlı kaynakta veritabanı yokken bildirim gitmez, kabin tek başına çalışacaksa ele alınmalı."""
+        a = next(iter(await self.list(1)), None)
+        if not a or a["closed_at"] or a["acknowledged_at"]:
+            return False
+        try:
+            with open(path) as f:
+                last = json.load(f)
+        except (FileNotFoundError, ValueError):
+            last = {}
+        if last.get("id") == a["id"] and (last["priority"] == "high" or a["priority"] != "high"):
+            return False
+        tips = await asyncio.to_thread(self.advice, True)
+        if not await asyncio.to_thread(send, alarm_text(a, tips, self.source.recorded)):
+            return False
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            json.dump({"id": a["id"], "priority": a["priority"]}, f)
+        return True
 
     def _replayed(self, leaf, date=None):
         """Oynatılan kaydın son 14 günündeki alarmlar, yeniden eskiye (alarm_events ile aynı biçim).
@@ -120,5 +158,30 @@ if __name__ == "__main__":
         assert ev[-1]["id"] not in [d["id"] for d in await a.list(200, lettuce.info()["last_day"])]
         print(len(ev), "alarm / 14 gün;", ev[0])
 
+    async def notifications(path):
+        a = AlarmService(None, forecaster, lettuce)
+        ev = {"id": 1, "opened_at": "2022-02-17T20:00:00+01:00", "closed_at": None, "priority": "normal", "min_pred_vpd": 0.12, "acknowledged_at": None}
+        sent = []
+
+        async def one(_):
+            return [ev]
+        a.list = one
+        ok = lambda t: sent.append(t) or True
+        assert not await a.notify(lambda t: False, path)  # gönderilemedi: işaretlenmez
+        assert await a.notify(ok, path) and not await a.notify(ok, path), "aynı alarm bir kez"
+        assert "GEÇMİŞ KAYIT" in sent[0] and "17.02.2022 20:00" in sent[0] and "0,12" in sent[0]
+        ev["priority"] = "high"
+        assert await a.notify(ok, path) and not await a.notify(ok, path), "öncelik yükselince bir kez daha"
+        ev["priority"] = "normal"
+        assert not await a.notify(ok, path)
+        ev.update(id=2, acknowledged_at="x")
+        assert not await a.notify(ok, path), "görülen alarm gönderilmez"
+        ev.update(acknowledged_at=None, closed_at="x")
+        assert not await a.notify(ok, path)
+        print(sent[0])
+
     asyncio.run(replay())
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        asyncio.run(notifications(os.path.join(tmp, "d", "n.json")))
     print("OK")
