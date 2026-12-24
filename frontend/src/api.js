@@ -1,5 +1,9 @@
-// Seranın (Colorado) bugünkü tarihi, YYYY-MM-DD: günlük özetler Denver saatine göre gruplanır
-export const denverToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Denver' });
+// Seranın (Hollanda) bugünkü tarihi, YYYY-MM-DD: günlük özetler sera saatine göre gruplanır
+export const SERA_TZ = 'Europe/Amsterdam';
+export const seraToday = () => new Date().toLocaleDateString('en-CA', { timeZone: SERA_TZ });
+export const VPD_ALARM = 0.45; // kPa: backend app/ml/forecast.py THR ile aynı; altı çok nemli
+// Oynatılan kaydın gerçek zamanı (sera saati): "17 Şub 2022 14:40"
+export const recordedText = (iso, time = true) => (iso ? new Date(`${iso.slice(0, 16)}Z`).toLocaleString('tr-TR', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric', ...(time && { hour: '2-digit', minute: '2-digit' }) }) : '');
 export const API = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 export const WS = API.replace(/^http/, 'ws');
 

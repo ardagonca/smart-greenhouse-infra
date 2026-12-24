@@ -1,4 +1,4 @@
-import { API } from '../../api';
+import { API, SERA_TZ, VPD_ALARM } from '../../api';
 import React, { useState, useEffect } from 'react';
 import {
   AreaChart, Area, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine
@@ -8,24 +8,24 @@ import { NumberTicker } from '@/components/ui/number-ticker';
 import './Analytics.css';
 
 const RISK_THRESHOLD = 0.5; // olasılık skoru için görsel "yüksek risk" sınırı
-const VPD_RISK_LIMIT = 0.8; // backend etiketleme kuralı: VPD < 0.8 kPa = yüksek nem riski
+const VPD_REF_LOW = 0.8; // marul referans aralığının altı (kPa)
 const AXIS = { stroke: '#94a3b8', tick: { fontSize: 11, fill: '#94a3b8' }, tickLine: false, axisLine: false };
 const WET_RH = 85; // mildiyö için ıslaklık eşiğine yakın nem (Overview'daki ıslaklık eşiği %90)
 const RANGES = [{ hours: 24, label: 'Son 24 saat', slug: '24-saat' }, { hours: 168, label: 'Son 7 gün', slug: '7-gun' }, { hours: 720, label: 'Son 30 gün', slug: '30-gun' }];
 
 const fmt = (v) => (typeof v === 'number' ? v.toLocaleString('tr-TR', { maximumFractionDigits: 2 }) : v);
-const fullTime = (t) => new Date(t).toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+const fullTime = (t) => new Date(t).toLocaleString('tr-TR', { timeZone: SERA_TZ, day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 function ChartTip({ active, payload }) {
   if (!active || !payload?.length) return null;
   const row = payload[0].payload;
   return (
     <div className="an-tip">
-      <b>{fullTime(row.time)} <span className="an-tz">(yerel saat)</span></b>
+      <b>{fullTime(row.time)} <span className="an-tz">(sera saati)</span></b>
       {payload.map((e) => (
         <div key={e.name}>
           {e.name}: <strong>{fmt(e.value)}</strong>
-          {e.dataKey === 'vpd' && typeof e.value === 'number' && e.value < VPD_RISK_LIMIT && <span className="an-tip-flag"> ▲ Yüksek nem riski</span>}
+          {e.dataKey === 'vpd' && typeof e.value === 'number' && e.value < VPD_ALARM && <span className="an-tip-flag"> ▲ Çok nemli</span>}
         </div>
       ))}
     </div>
@@ -106,7 +106,7 @@ export default function Analytics() {
         const opts = last - first > 36 * 60 * 60 * 1000
           ? { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }
           : { hour: '2-digit', minute: '2-digit' };
-        setData(rows.map(d => ({ ...d, temp: d.temp == null ? null : (d.temp - 32) * 5 / 9, timeLabel: new Date(d.time).toLocaleString('tr-TR', opts) })));
+        setData(rows.map(d => ({ ...d, temp: d.temp == null ? null : (d.temp - 32) * 5 / 9, timeLabel: new Date(d.time).toLocaleString('tr-TR', { ...opts, timeZone: SERA_TZ }) })));
         setFailed(false);
         setLoading(false);
       })
@@ -134,10 +134,11 @@ export default function Analytics() {
   const hasRisk = risks.length > 0; // geçmiş satırlarda yapay zekâ skoru yalnızca canlı telemetri geldiyse dolu olur
   const peak = hasRisk ? Math.max(...risks) : null;
   const vpds = data.map(d => d.vpd).filter(v => typeof v === 'number');
-  const lowVpd = vpds.filter(v => v < VPD_RISK_LIMIT).length;
+  const humid = vpds.filter(v => v < VPD_ALARM).length;
+  const lowVpd = vpds.filter(v => v < VPD_REF_LOW).length;
   const animate = drawing && !reduce;
   const sT = stats(data, 'temp'), sH = stats(data, 'hum'), sV = stats(data, 'vpd');
-  const inBand = vpds.filter(v => v >= VPD_RISK_LIMIT && v <= 1.2).length;
+  const inBand = vpds.filter(v => v >= VPD_REF_LOW && v <= 1.2).length;
   const highVpd = vpds.length - inBand - lowVpd;
   const wet = data.filter(d => typeof d.hum === 'number' && d.hum >= WET_RH).length;
 
@@ -148,7 +149,7 @@ export default function Analytics() {
       <div className="an-head">
         <div>
           <h2>Geçmiş veri analizi</h2>
-          <p>{range.label} · yerel saat</p>
+          <p>{range.label} · marul serası kaydı (2022) · sera saati</p>
         </div>
         <div className="an-tools">
             <div className="an-seg" role="group" aria-label="Zaman aralığı">
@@ -176,7 +177,7 @@ export default function Analytics() {
           <Tile icon="vpd" label="Ortalama VPD" value={sV?.avg} d={2} unit="kPa" sub={sV ? `${fmt(sV.min)} – ${fmt(sV.max)} kPa` : 'Veri yok'} />
           {hasRisk
             ? <Tile icon="risk" label="En yüksek risk" value={peak} d={2} tone={peak >= RISK_THRESHOLD ? 'bad' : ''} sub={peak >= RISK_THRESHOLD ? `▲ ${fmt(RISK_THRESHOLD)} eşiği aşıldı` : `✓ ${fmt(RISK_THRESHOLD)} eşiğinin altında`} />
-            : <Tile icon="risk" label="Düşük VPD" value={vpds.length ? lowVpd : null} d={0} unit="saat" tone={lowVpd > 0 ? 'bad' : ''} sub={`${lowVpd > 0 ? '▲' : '✓'} ${fmt(VPD_RISK_LIMIT)} kPa altında`} />}
+            : <Tile icon="risk" label="Çok nemli" value={vpds.length ? humid : null} d={0} unit="saat" tone={humid > 0 ? 'bad' : ''} sub={`${humid > 0 ? '▲' : '✓'} VPD ${fmt(VPD_ALARM)} kPa altında`} />}
 
           {/* Ana grafik: vurgulu sütunlar */}
           <motion.section variants={ITEM} className="an-card an-hero2" aria-labelledby="an-main">
@@ -185,20 +186,20 @@ export default function Analytics() {
             <div className="an-num">
               <b>{hasRisk ? fmt(peak) : sV ? fmt(Number(sV.avg.toFixed(2))) : '--'}</b>
               <small>{hasRisk ? 'dönemin en yüksek skoru' : 'kPa ort.'}</small>
-              {!hasRisk && <span className="an-legend"><i className="g" />Hedefte (0,8–1,2) <i className="o" />Düşük <i className="s" />Yüksek</span>}
+              {!hasRisk && <span className="an-legend"><i className="o" />Çok nemli (&lt;0,45) <i className="g" />Referans (0,8–1,2) <i className="s" />Diğer</span>}
             </div>
-            <div className="an-hero-chart" role="img" aria-label={hasRisk ? `Risk skoru grafiği, en yüksek ${fmt(peak)}` : `VPD grafiği, ${vpds.length} saatin ${lowVpd} tanesi ${fmt(VPD_RISK_LIMIT)} kPa altında`}>
+            <div className="an-hero-chart" role="img" aria-label={hasRisk ? `Risk skoru grafiği, en yüksek ${fmt(peak)}` : `VPD grafiği, ${vpds.length} saatin ${humid} tanesi ${fmt(VPD_ALARM)} kPa altında`}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }} barCategoryGap="22%">
                   <CartesianGrid vertical={false} stroke="#eef1f4" />
                   <XAxis dataKey="timeLabel" {...AXIS} minTickGap={40} />
                   <YAxis {...AXIS} domain={hasRisk ? [0, 1] : [0, 'auto']} width={40} tickFormatter={fmt} />
                   <Tooltip content={<ChartTip />} cursor={{ fill: '#0f172a08' }} />
-                  <ReferenceLine y={hasRisk ? RISK_THRESHOLD : VPD_RISK_LIMIT} stroke="#94a3b8" strokeDasharray="5 4" />
+                  <ReferenceLine y={hasRisk ? RISK_THRESHOLD : VPD_ALARM} stroke="#94a3b8" strokeDasharray="5 4" />
                   <Bar dataKey={hasRisk ? 'risk' : 'vpd'} name={hasRisk ? 'Risk skoru' : 'VPD (kPa)'} radius={[3, 3, 0, 0]} isAnimationActive={animate} animationDuration={900}>
                     {data.map((d, i) => {
                       const v = hasRisk ? d.risk : d.vpd;
-                      const c = v == null ? '#e2e8f0' : hasRisk ? (v >= RISK_THRESHOLD ? '#f47b2f' : '#cbd2d9') : v < VPD_RISK_LIMIT ? '#f4a259' : v <= 1.2 ? '#6a9f45' : '#cbd2d9';
+                      const c = v == null ? '#e2e8f0' : hasRisk ? (v >= RISK_THRESHOLD ? '#f47b2f' : '#cbd2d9') : v < VPD_ALARM ? '#f4a259' : v >= VPD_REF_LOW && v <= 1.2 ? '#6a9f45' : '#cbd2d9';
                       return <Cell key={i} fill={c} />;
                     })}
                   </Bar>
@@ -254,12 +255,12 @@ export default function Analytics() {
             <div className="an-num"><b>{vpds.length ? `%${Math.round((inBand / vpds.length) * 100)}` : '--'}</b><small>sürenin bantta geçti</small></div>
             {vpds.length > 0 && (
               <>
-                <div className="an-band" role="img" aria-label={`${vpds.length} saatin ${inBand} tanesi hedefte, ${lowVpd} tanesi düşük, ${highVpd} tanesi yüksek`}>
+                <div className="an-band" role="img" aria-label={`${vpds.length} saatin ${inBand} tanesi referans aralıkta, ${lowVpd} tanesi düşük, ${highVpd} tanesi yüksek`}>
                   {[[lowVpd, 'o'], [inBand, 'g'], [highVpd, 's']].map(([n, c]) => n > 0 && <i key={c} className={c} style={{ flexGrow: n }} />)}
                 </div>
                 <div className="an-band-legend">
                   <span><i className="o" />Düşük <b>{lowVpd} sa</b></span>
-                  <span><i className="g" />Hedefte <b>{inBand} sa</b></span>
+                  <span><i className="g" />Referans <b>{inBand} sa</b></span>
                   <span><i className="s" />Yüksek <b>{highVpd} sa</b></span>
                 </div>
               </>

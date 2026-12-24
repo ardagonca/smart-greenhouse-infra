@@ -55,13 +55,6 @@ SCHEMA = (
 METRIC_COLS = (('temperature', float), ('humidity', float), ('co2_ppm', int), ('vpd', float), ('dew_point', float), ('leaf_wetness', float))
 
 
-def _parse_date(s):
-    try:
-        return datetime.datetime.strptime(s, "%Y-%m-%d").date()
-    except ValueError:
-        return None
-
-
 class Database:
     """asyncpg havuzu ve tüm sorgular. Bağlantı yoksa (pool=None) okuma metotları boş döner, API ayakta kalır."""
 
@@ -83,7 +76,7 @@ class Database:
             except Exception as e:
                 print(f"DB bağlantısı başarısız ({attempt}/5): {type(e).__name__}: {e}")  # asyncpg hata mesajı şifre içermez
                 if attempt == 5:
-                    # panelin çoğu Verdify'ın canlı verisini kullanır; çağıran dakikada bir yeniden dener
+                    # panel marul kaydını dosyadan okur; çağıran dakikada bir yeniden dener
                     print("Veritabanı olmadan devam ediliyor; dakikada bir yeniden denenecek.")
                     return
                 await asyncio.sleep(5)
@@ -128,45 +121,6 @@ class Database:
         except Exception as e:
             print(f"DB Insert Error: {e}")
             raise
-
-    async def historical(self, hours=24):
-        """Saatlik ortalamalar (grafikler için)."""
-        rows = await self._fetch('''
-            SELECT date_trunc('hour', time) AS bucket, AVG(temperature) AS t, AVG(humidity) AS h, AVG(vpd) AS v, MAX(ai_risk_score) AS r
-            FROM sensor_metrics WHERE time > NOW() - make_interval(hours => $1)
-            GROUP BY bucket ORDER BY bucket''', int(hours))
-        return [{"time": r["bucket"].isoformat(), "temp": r["t"], "hum": r["h"], "vpd": r["v"], "risk": r["r"]} for r in rows]
-
-    async def latest(self):
-        r = await self._fetchrow("SELECT * FROM sensor_metrics ORDER BY time DESC LIMIT 1")
-        return dict(r) if r else None
-
-    async def latest_outdoor_weather(self):
-        r = await self._fetchrow("SELECT * FROM outdoor_weather_data ORDER BY time DESC LIMIT 1")
-        return dict(r) if r else None
-
-    async def daily_average(self, date_str):
-        """YYYY-MM-DD günü ortalamaları; gün, seranın yerel saatine göre. Veri yoksa None."""
-        d = _parse_date(date_str)
-        if d is None:
-            return None
-        r = await self._fetchrow('''
-            SELECT AVG(temperature) AS temperature, AVG(humidity) AS humidity, AVG(co2_ppm) AS co2_ppm, AVG(vpd) AS vpd,
-                   MAX(ai_risk_score) AS ai_risk_score, BOOL_OR(is_high_risk) AS is_high_risk
-            FROM sensor_metrics WHERE DATE(time AT TIME ZONE 'America/Denver') = $1::DATE''', d)
-        return dict(r) if r and r['temperature'] is not None else None
-
-    async def daily_trends(self, date_str):
-        """YYYY-MM-DD gününün ölçümleri (yerel saat)."""
-        d = _parse_date(date_str)
-        if d is None:
-            return []
-        rows = await self._fetch('''
-            SELECT time AT TIME ZONE 'America/Denver' AS time, temperature, humidity, vpd
-            FROM sensor_metrics WHERE DATE(time AT TIME ZONE 'America/Denver') = $1::DATE ORDER BY time''', d)
-        rnd = lambda v, n: round(v, n) if v else None
-        return [{"time": r["time"].strftime("%H:%M"), "temperature": rnd(r["temperature"], 1),
-                 "humidity": rnd(r["humidity"], 1), "vpd": rnd(r["vpd"], 2)} for r in rows]
 
     # ---------- Yaprak sonuçları ----------
     async def insert_leaf(self, filename, r):

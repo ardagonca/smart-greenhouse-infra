@@ -1,0 +1,122 @@
+[
+ {
+  "exp": 1,
+  "team": "cva",
+  "planted": "2022-02-03",
+  "harvested": "2022-03-18",
+  "plants": 72,
+  "botrytis": 0,
+  "botrytis_blank": 0,
+  "tipburn_mean": 2.14
+ },
+ {
+  "exp": 1,
+  "team": "digital-cucumbers",
+  "planted": "2022-02-03",
+  "harvested": "2022-03-10",
+  "plants": 72,
+  "botrytis": 0,
+  "botrytis_blank": 0,
+  "tipburn_mean": 1.83
+ },
+ {
+  "exp": 1,
+  "team": "koala",
+  "planted": "2022-02-03",
+  "harvested": "2022-03-15",
+  "plants": 72,
+  "botrytis": 2,
+  "botrytis_blank": 0,
+  "tipburn_mean": 4.0
+ },
+ {
+  "exp": 1,
+  "team": "monday-lettuce",
+  "planted": "2022-02-03",
+  "harvested": "2022-03-17",
+  "plants": 72,
+  "botrytis": 2,
+  "botrytis_blank": 0,
+  "tipburn_mean": 2.82
+ },
+ {
+  "exp": 1,
+  "team": "reference",
+  "planted": "2022-02-03",
+  "harvested": "2022-03-15",
+  "plants": 72,
+  "botrytis": 0,
+  "botrytis_blank": 0,
+  "tipburn_mean": 1.06
+ },
+ {
+  "exp": 1,
+  "team": "veggie-might",
+  "planted": "2022-02-03",
+  "harvested": "2022-03-21",
+  "plants": 72,
+  "botrytis": 36,
+  "botrytis_blank": 0,
+  "tipburn_mean": 4.03
+ },
+ {
+  "exp": 2,
+  "team": "cva",
+  "planted": "2022-05-03",
+  "harvested": "2022-06-13",
+  "plants": 72,
+  "botrytis": 9,
+  "botrytis_blank": 0,
+  "tipburn_mean": 1.6
+ },
+ {
+  "exp": 2,
+  "team": "digital-cucumbers",
+  "planted": "2022-05-03",
+  "harvested": "2022-06-15",
+  "plants": 72,
+  "botrytis": 0,
+  "botrytis_blank": 0,
+  "tipburn_mean": 1.04
+ },
+ {
+  "exp": 2,
+  "team": "koala",
+  "planted": "2022-05-03",
+  "harvested": "2022-06-17",
+  "plants": 72,
+  "botrytis": 5,
+  "botrytis_blank": 0,
+  "tipburn_mean": 0.44
+ },
+ {
+  "exp": 2,
+  "team": "monday-lettuce",
+  "planted": "2022-05-03",
+  "harvested": "2022-06-14",
+  "plants": 72,
+  "botrytis": 15,
+  "botrytis_blank": 0,
+  "tipburn_mean": 1.99
+ },
+ {
+  "exp": 2,
+  "team": "reference",
+  "planted": "2022-05-03",
+  "harvested": "2022-06-09",
+  "plants": 72,
+  "botrytis": 10,
+  "botrytis_blank": 0,
+  "tipburn_mean": 0.74
+ },
+ {
+  "exp": 2,
+  "team": "veggie-might",
+  "planted": "2022-05-03",
+  "harvested": "2022-06-13",
+  "plants": 72,
+  "botrytis": 9,
+  "botrytis_blank": 0,
+  "tipburn_mean": 2.03
+ }
+]
