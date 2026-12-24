@@ -19,12 +19,15 @@ jobs:
           cache-dependency-path: backend/requirements-test.txt
       - run: pip install -r requirements-test.txt
       - run: python -m app.tests.test_forecast_math
-      - run: python -c "from app.ml.infection import _selftest; _selftest()"  # __main__ blogu veritabanı ister
+      - run: python -c "from app.ml.infection import _selftest; _selftest()"
       - run: python -m ingest.test_bridge
       - run: python -m ingest.test_publisher
       - run: python -m app.vision
       - run: python -m app.ml.lesion
       - run: python -m app.advice
+      - run: python -m app.lettuce
+      - run: python -m app.alarms
+      - run: python -c "import alarm_curve; alarm_curve._selftest()"
       - run: python -c "import simulate; simulate._selftest()"
 
   frontend:

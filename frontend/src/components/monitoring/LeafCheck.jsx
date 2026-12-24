@@ -233,7 +233,7 @@ export default function LeafCheck() {
           </span>
           <b>{over ? 'Bırakın, analiz başlasın' : 'Marul yaprağı fotoğrafını buraya sürükleyin'}</b>
           <span className="lv-drop-or">veya <u>bilgisayardan seçin</u></span>
-          <span className="lv-drop-hint" title="Model marulda eğitildi, orkideyi tanımaz. Kesin tanı yerine geçmez.">JPG / PNG · en çok 5 MB</span>
+          <span className="lv-drop-hint" title="Model marulda eğitildi. Kesin tanı yerine geçmez.">JPG / PNG · en çok 5 MB</span>
         </label>
       )}
 

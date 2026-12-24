@@ -10,8 +10,8 @@ from pydantic import BaseModel, Field
 
 from app.alarms import AlarmService
 from app.db import database as db
+from app.lettuce import lettuce
 from app.ml.forecast import forecaster
-from app.public_data import verdify
 from app.tasks import Scheduler
 from app.vision import leaf_diagnoser
 
@@ -46,8 +46,8 @@ class ProfileIn(BaseModel):
     email: str | None = Field(default=None, max_length=120, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
-alarms = AlarmService(db, forecaster, verdify)
-scheduler = Scheduler(db, verdify, alarms, forecaster)
+alarms = AlarmService(db, forecaster, lettuce)
+scheduler = Scheduler(db, alarms)
 ws_manager = ConnectionManager()
 
 
@@ -67,12 +67,6 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, 
 @app.exception_handler(ValueError)
 async def value_error_handler(request, exc):
     return JSONResponse(status_code=400, content={"detail": str(exc)})
-
-
-@app.middleware("http")
-async def touch(request, call_next):
-    scheduler.touch()
-    return await call_next(request)
 
 
 def _ml_json(name):
@@ -100,7 +94,8 @@ async def api_telemetry(payload: dict):
     """Köprünün ilettiği sensör ölçümü: veritabanına yazılır ve arayüze canlı yayınlanır."""
     if not db.connected:  # kaydedilemeyecek mesaja "success" deme; köprü yeniden denesin
         return JSONResponse(status_code=503, content={"detail": "Veritabanı bağlı değil"})
-    await ws_manager.broadcast({"type": "sensor_update", "data": payload})
+    if payload.get("sensor_id") != "GH_VERDIFY":  # Verdify arşivi yalnız saklanır; ekrandaki marul kaydına karışmasın
+        await ws_manager.broadcast({"type": "sensor_update", "data": payload})
     try:
         await db.insert_metrics(payload)
     except (ValueError, TypeError) as e:  # bozuk ölçüm: yeniden denemek düzeltmez, köprü atar
@@ -133,95 +128,80 @@ async def api_ml_predict_date(date: str):
 
 @app.get("/api/alarms")
 async def api_alarms(limit: int = 20):
-    return await db.list_alarms(max(1, min(limit, 200)))
+    return await alarms.list(max(1, min(limit, 200)))
 
 
 @app.post("/api/alarms/{alarm_id}/ack")
 async def api_alarm_ack(alarm_id: int):
-    if not await db.ack_alarm(alarm_id):
+    if not await alarms.ack(alarm_id):
         return JSONResponse(status_code=404, content={"detail": "alarm bulunamadı"})
     return {"ok": True}
 
 
 @app.get("/api/ml/compare")
-def api_ml_compare():  # eval_models.py: zaman bazlı model karşılaştırması
+def api_ml_compare():  # eval_models.py: deney dışarıda bırakarak model karşılaştırması
     return _ml_json("eval_results.json")
 
 
 @app.get("/api/ml/alarm_curve")
-def api_ml_alarm_curve():  # alarm_curve.py: olasılıksal alarm ödünleşim eğrisi
+def api_ml_alarm_curve():  # alarm_curve.py: alarm eşiği seçimi
     return _ml_json("alarm_curve.json")
 
 
-@app.get("/api/demo/replay")
-def api_demo_replay():  # simulate.py --demo: gerçek geçmiş olayın saat saat tekrarı
-    return _ml_json("demo_replay.json")
-
-
-# --- Ölçümler: Verdify canlı; erişilemezse veritabanındaki saatlik arşiv ---
+# --- Ölçümler: marul serası kaydı, bugünün saatine kaydırılmış ---
 @app.get("/api/analytics/historical")
 async def api_historical_data(hours: int = 24):
-    return {"data": await db.historical(max(1, min(hours, 720)))}  # en fazla 30 gün
+    return await _thread(lettuce.historical, max(1, min(hours, 720)))  # en fazla 30 gün
 
 
 @app.get("/api/conditions/latest")
 async def api_latest_conditions():
-    return {"data": await asyncio.to_thread(verdify.latest_conditions) or await db.latest()}
+    return await _thread(lettuce.latest_conditions)
 
 
 @app.get("/api/conditions/date")
 async def api_conditions_by_date(date: str):
-    return {"data": await db.daily_average(date)}
+    return await _thread(lettuce.daily_average, date)
 
 
 @app.get("/api/trends/date")
 async def api_trends_by_date(date: str):
-    return {"data": await db.daily_trends(date)}
+    return await _thread(lettuce.daily_trends, date)
 
 
 @app.get("/api/weather/latest")
 async def api_latest_weather():
-    return {"data": await asyncio.to_thread(verdify.weather_latest) or await db.latest_outdoor_weather()}
+    return await _thread(lettuce.weather_latest)
 
 
 @app.get("/api/weather/solar-trend")
 async def api_solar_trend(range: str = "day"):
-    return await _thread(verdify.solar_trend, range)
+    return await _thread(lettuce.solar_trend, range)
 
 
 @app.get("/api/weather/dew-trend")
 async def api_dew_trend():
-    return await _thread(verdify.dew_trend)
+    return await _thread(lettuce.dew_trend)
 
 
 @app.get("/api/monitoring/charts")
 async def api_monitoring_charts(days: int = 7):
-    return await _thread(verdify.monitoring_charts, days)
+    return await _thread(lettuce.monitoring_charts, days)
 
 
 @app.get("/api/monitoring/kpi")
 async def api_monitoring_kpi():
-    return await _thread(verdify.kpi_24h)
-
-
-@app.get("/api/monitoring/equipment")
-async def api_monitoring_equipment():
-    return await _thread(verdify.equipment_hours)
+    return await _thread(lettuce.kpi_24h)
 
 
 @app.get("/api/monitoring/scada")
 async def api_monitoring_scada():
-    return await asyncio.to_thread(verdify.scada)
-
-
-@app.get("/api/crops/stress")
-async def api_crop_stress():
-    return await _thread(verdify.crop_stress)
+    return await asyncio.to_thread(lettuce.scada)
 
 
 @app.get("/api/greenhouse/info")
-async def api_greenhouse_info():  # sera adı, aktif ürün, bugünkü enerji; 5 dk önbellek
-    return await _thread(verdify.greenhouse_info)
+async def api_greenhouse_info():
+    return await _thread(lettuce.info)
 
 
 # --- Profil ---
@@ -237,12 +217,7 @@ async def api_put_profile(p: ProfileIn):
     return {"data": await db.update_profile(p.name.strip(), p.email or None)}
 
 
-# --- Görüntü: yaprak teşhisi ve Verdify gözlemleri ---
-@app.get("/api/vision/crop-health")
-async def api_vision_crop_health():
-    return await asyncio.to_thread(verdify.crop_health)
-
-
+# --- Görüntü: yaprak teşhisi ---
 @app.get("/api/vision/history")
 async def api_vision_history(limit: int = 50):
     return {"data": await db.list_leaf(max(1, min(limit, 500)))}

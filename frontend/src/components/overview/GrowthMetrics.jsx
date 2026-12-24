@@ -1,4 +1,4 @@
-import { API, denverToday, sharedJson } from '../../api';
+import { API, seraToday, sharedJson, VPD_ALARM } from '../../api';
 import React, { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import Calendar from 'react-calendar';
@@ -42,7 +42,7 @@ export default function GrowthMetrics({ sensorData, selectedDate, setSelectedDat
     };
   }, [calendarRef]);
 
-  const isToday = selectedDate === denverToday();
+  const isToday = selectedDate === seraToday();
   
   const [trends, setTrends] = useState([]);
 
@@ -75,7 +75,7 @@ export default function GrowthMetrics({ sensorData, selectedDate, setSelectedDat
   const validVpds = trends.filter(t => t.vpd !== null);
   const avgVpd = validVpds.length > 0 ? (validVpds.reduce((sum, curr) => sum + curr.vpd, 0) / validVpds.length).toFixed(2) : (sensorData && sensorData.vpd ? sensorData.vpd.toFixed(2) : null);
   
-  // VPD Sweet spot logic (Ideal is 0.8 to 1.2)
+  // 0,8–1,2 kPa: marul için referans aralık; VPD_ALARM altı: nem alarmı bölgesi
   let vpdStatusText = 'Veri yok';
   let vpdPercent = 0;
   
@@ -84,8 +84,10 @@ export default function GrowthMetrics({ sensorData, selectedDate, setSelectedDat
     vpdPercent = Math.min((vpd / 2.5) * 100, 100); // map 0-2.5 to 0-100%
     if (vpd >= 0.8 && vpd <= 1.2) {
       vpdStatusText = 'İdeal terleme aralığı';
+    } else if (vpd < VPD_ALARM) {
+      vpdStatusText = 'Çok nemli · küf riski';
     } else if (vpd < 0.8) {
-      vpdStatusText = 'Düşük · küf riski';
+      vpdStatusText = 'Referansın altında · nemli';
     } else {
       vpdStatusText = 'Yüksek · bitki stresi';
     }
@@ -165,7 +167,7 @@ export default function GrowthMetrics({ sensorData, selectedDate, setSelectedDat
         <div className="ov-pills">
           <div className="ov-pill"><span>En yüksek</span><b>{maxTempC !== null ? `${maxTempC.replace('.', ',')} °C` : '--'}</b>{maxTempObj && <small>{maxTempObj.time}</small>}</div>
           <div className="ov-pill"><span>En düşük</span><b>{minTempC !== null ? `${minTempC.replace('.', ',')} °C` : '--'}</b>{minTempObj && <small>{minTempObj.time}</small>}</div>
-          <div className="ov-pill"><span title="Marul için referans aralık; iklim verisi orkide serasından">Referans VPD (marul)</span><b>0,8–1,2</b><small>kPa</small></div>
+          <div className="ov-pill"><span title="Marul için referans VPD aralığı">Referans</span><b>0,8–1,2</b><small>kPa</small></div>
         </div>
       </div>
     </>

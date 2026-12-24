@@ -1,5 +1,7 @@
 # Yol Haritası
 
+> **24 Aralık 2026:** Sistem tamamen marul verisine geçirildi (Wageningen, 2022 kaydı). Aşağıdaki 1–4 ve 9. maddelerin sonuçları eski Verdify verisiyle alınmıştı; `winter_eval.py`, `advice_eval.py` ve demo modu kaldırıldı, `orkide-son` etiketinde duruyor. Güncel sonuçlar README'de.
+
 Kapsam: donanım yok. Veri kaynağı Verdify'ın kamuya açık sera verisi (saatlik arşiv, iklim, dış hava, ekipman durumu). Görüntü tarafı arayüzden yüklenen yaprak fotoğraflarıyla devam eder.
 
 Kapsam dışı: sensör/kamera donanımı, dil modelleri, Kafka, ekipmanı gerçekten çalıştıran kontrol.
@@ -72,6 +74,6 @@ Mevcut ölçülmüş zayıflıklar: kışın alarmların yalnız %16'sı doğru,
 
 ## Bilinen sınırlılıklar (bu planla değişmeyecekler)
 
-- Tüm sonuçlar başka bir seranın (Colorado) verisine dayanır; Türkiye koşullarına ve marul kabinine genellenmesi doğrulanmamıştır.
-- Verdify kameraları bitki yaprağı göstermez; görüntü modeli yalnız yüklenen fotoğraflarla çalışır.
+- Tüm sonuçlar başka bir seranın (Hollanda, 2022) kaydına dayanır; Türkiye koşullarına ve marul kabinine genellenmesi doğrulanmamıştır.
+- Canlı kamera yoktur; görüntü modeli yalnız yüklenen fotoğraflarla çalışır.
 - Görüntü verisi az ve karışık kaynaklıdır (309 fotoğraf grubu); bakteriyel ve diğer mantar sınıfları zayıftır.
