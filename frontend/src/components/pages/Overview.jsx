@@ -1,4 +1,4 @@
-import { API, denverToday } from '../../api';
+import { API, seraToday } from '../../api';
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import CurrentConditions from '../overview/CurrentConditions';
 import Alerts from '../overview/Alerts';
@@ -9,10 +9,10 @@ import ClimateTrends from '../overview/ClimateTrends';
 import '../overview/OverviewCards.css';
 
 export default function Overview({ sensorData, aiRisk, active = true }) {
-  const [selectedDate, setSelectedDate] = useState(denverToday);
+  const [selectedDate, setSelectedDate] = useState(seraToday);
   const [historicalData, setHistoricalData] = useState(null);
 
-  const isToday = selectedDate === denverToday();
+  const isToday = selectedDate === seraToday();
 
   useEffect(() => {
     // İki istek paralel döner; ikisi de birleştirir (biri diğerini silmesin), eski tarihin geç yanıtı yok sayılır

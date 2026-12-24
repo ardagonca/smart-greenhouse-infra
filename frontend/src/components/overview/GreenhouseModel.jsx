@@ -4,7 +4,7 @@ import { ContactShadows, Environment, Html, Lightformer, RoundedBox } from '@rea
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-// Alüminyum çerçeveli sera; içeride sisleyicilerin altında asılı Vanda orkideler (Verdify'daki gerçek ürün kaydı).
+// Alüminyum çerçeveli sera; içeride su oluklarında (NFT) marul sıraları.
 // Birimler metre: genişlik 5 (x), uzunluk 10 (z), saçak 2.6, mahya 3.9. Kapı +z alınlığında.
 const HW = 2.5;
 const HL = 5;
@@ -435,89 +435,63 @@ function Frame() {
   );
 }
 
-/* ---------- asılı Vanda orkideler (Verdify kaydı: Vanda Orchids, saksısız, orta bölgede sisleyicilerin altında) ---------- */
-// Şerit yaprak: boyunca yükselip uca doğru sarkan, ortadan hafif V katlı
-function useStrapGeo() {
+/* ---------- su oluklarında (NFT) marul: her sehpada iki oluk ---------- */
+// Marul yaprağı: uca doğru genişler, kenarı dalgalı, ucu dışa kıvrık
+function useLeafGeo() {
   return useMemo(() => {
-    const g = new THREE.PlaneGeometry(1, 1, 10, 2);
+    const g = new THREE.PlaneGeometry(1, 1, 6, 6);
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
       const u = p.getX(i) + 0.5; // 0..1 yaprak boyunca
-      const v = p.getY(i); // -0.5..0.5 enine
-      const zz = v * (1 - Math.pow(u, 3) * 0.55); // uca doğru incelir
-      p.setXYZ(i, u, 0.7 * u - 1.05 * u * u + Math.abs(zz) * 0.08, zz);
+      const v = p.getY(i) * 2; // -1..1 enine
+      const w = 0.16 + 0.68 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.12 + u * 0.72)), 1.3);
+      const edge = v * v * u;
+      p.setXYZ(i, u * (1 - 0.14 * v * v), 0.62 * u - 0.5 * u * u + edge * 0.16 + edge * 0.09 * Math.sin(u * 17 + v * 4), v * w);
     }
     g.computeVertexNormals();
     return g;
   }, []);
 }
 
-const ORCHID_COLORS = ['#8e44ad', '#a55eea', '#d63384', '#c2185b', '#7b5cd6', '#b0479a'];
-const RAIL_Y = 2.22;
+const RAIL_Y = 0.86;
+const GUTTER_DX = [-0.17, 0.17];
 function Racks() {
-  const strapGeo = useStrapGeo();
-  const d = useMemo(() => {
+  const leafGeo = useLeafGeo();
+  const leaves = useMemo(() => {
     const rnd = rngf(5);
-    const leaves = []; const roots = []; const baskets = []; const hangers = []; const flowers = []; const nozzles = [];
-    RACK_X.forEach((x) => {
-      for (let z = -3.3; z <= 3.31; z += 0.44) {
-        const hang = 0.18 + rnd() * 0.28;
-        const yb = RAIL_Y - hang;
-        const px = x + (rnd() - 0.5) * 0.06; const pz = z + (rnd() - 0.5) * 0.08;
-        hangers.push({ p: [px, yb + hang / 2, pz], s: [1, hang, 1] });
-        baskets.push({ p: [px, yb, pz], r: [0, rnd() * 1.5, 0] });
-        const fan = rnd() * Math.PI; // iki sıralı yaprak düzleminin yönü
-        const nl = 8 + Math.floor(rnd() * 4);
-        for (let k = 0; k < nl; k++) {
-          const top = k / (nl - 1); // 0 alt, 1 üst
-          const L = 0.38 - top * 0.14 + rnd() * 0.05;
-          leaves.push({
-            p: [px, yb + 0.04 + k * 0.022, pz],
-            r: [0, -(fan + (k % 2 ? Math.PI : 0) + (rnd() - 0.5) * 0.35), 0.25 + top * 0.75 + (rnd() - 0.5) * 0.15],
-            s: [L, L * 0.55, 0.05 + rnd() * 0.01],
-            c: new THREE.Color().setHSL(0.27 + rnd() * 0.04, 0.42, 0.3 + rnd() * 0.08).getStyle(),
+    const out = [];
+    RACK_X.forEach((x) => GUTTER_DX.forEach((dx, row) => {
+      for (let z = -3.4 + row * 0.14; z <= 3.41; z += 0.28) {
+        const size = 0.165 + rnd() * 0.025;
+        const hue = 0.245 + rnd() * 0.025;
+        const spin = rnd() * Math.PI * 2;
+        const n = 17;
+        for (let k = 0; k < n; k++) {
+          const inner = k / (n - 1); // 0 dış yaprak (yatık, koyu), 1 göbek (dik, açık)
+          const L = size * (1 - inner * 0.5);
+          out.push({
+            p: [x + dx, RAIL_Y + 0.085 + inner * 0.02, z], r: [0, spin + k * 2.4, 0.12 + inner * 1.05 + (rnd() - 0.5) * 0.12], s: [L, L, L * 0.95],
+            c: new THREE.Color().setHSL(hue, 0.5 + inner * 0.08, 0.27 + inner * 0.2 + rnd() * 0.04).getStyle(),
           });
         }
-        // hava kökleri: sepetin altından sarkar, zemine değmez
-        const nr = 6 + Math.floor(rnd() * 5);
-        for (let k = 0; k < nr; k++) {
-          const len = Math.min(yb - 0.25, 0.35 + rnd() * 0.6);
-          roots.push({ p: [px + (rnd() - 0.5) * 0.1, yb - 0.035 - len / 2, pz + (rnd() - 0.5) * 0.1], r: [(rnd() - 0.5) * 0.2, 0, (rnd() - 0.5) * 0.2], s: [1, len, 1], c: new THREE.Color().setHSL(0.22 + rnd() * 0.05, 0.12, 0.62 + rnd() * 0.12).getStyle() });
-        }
-        // çiçek salkımı: yaprak düzlemine dik çıkar, yukarı kavislenir
-        if (rnd() < 0.6) {
-          const a = fan + Math.PI / 2 + (rnd() < 0.5 ? Math.PI : 0);
-          const col = ORCHID_COLORS[Math.floor(rnd() * ORCHID_COLORS.length)];
-          const nf = 5 + Math.floor(rnd() * 4);
-          for (let t = 0; t < nf; t++) {
-            const r = 0.07 + t * 0.04;
-            flowers.push({ p: [px + Math.cos(a) * r, yb + 0.14 + t * 0.028 - t * t * 0.002, pz - Math.sin(a) * r], r: [0, a + Math.PI / 2, 0], s: [0.045, 0.045, 0.015], c: col });
-          }
-        }
       }
-      for (let z = -3.2; z <= 3.21; z += 0.8) nozzles.push({ p: [x, RAIL_Y + 0.06, z], r: [Math.PI, 0, 0] });
-    });
-    return { leaves, roots, baskets, hangers, flowers, nozzles };
+    }));
+    return out;
   }, []);
   return (
     <group>
-      <Inst items={d.leaves}><primitive object={strapGeo} attach="geometry" /><meshStandardMaterial roughness={0.45} side={THREE.DoubleSide} /></Inst>
-      <Inst items={d.roots}><cylinderGeometry args={[0.006, 0.004, 1, 5]} /><meshStandardMaterial roughness={0.7} /></Inst>
-      <Inst items={d.baskets}><boxGeometry args={[0.15, 0.07, 0.15]} /><meshStandardMaterial color="#a37a47" roughness={0.9} /></Inst>
-      <Inst items={d.hangers}><cylinderGeometry args={[0.004, 0.004, 1, 4]} /><meshStandardMaterial color="#59636e" metalness={0.6} roughness={0.4} /></Inst>
-      <Inst items={d.flowers}><sphereGeometry args={[1, 10, 6]} /><meshStandardMaterial roughness={0.5} /></Inst>
-      <Inst items={d.nozzles}><coneGeometry args={[0.018, 0.04, 6]} /><meshStandardMaterial color="#2c3641" roughness={0.5} /></Inst>
+      <Inst items={leaves}><primitive object={leafGeo} attach="geometry" /><meshStandardMaterial roughness={0.6} side={THREE.DoubleSide} /></Inst>
       {RACK_X.map((x) => (
         <group key={x}>
-          {/* askı rayı + sisleme hattı */}
-          <Alu size={[0.04, 0.05, 7.2]} pos={[x, RAIL_Y, 0]} />
+          {/* oluklar + aralarındaki besleme hattı */}
+          {GUTTER_DX.map((dx) => <Box key={dx} size={[0.12, 0.06, 7.2]} pos={[x + dx, RAIL_Y + 0.06, 0]} color="#eef2f4" />)}
           <Strut a={[x, RAIL_Y + 0.08, -3.6]} b={[x, RAIL_Y + 0.08, 3.6]} r={0.016} color={SUP} />
           {[-3.4, 0, 3.4].map((z) => (
             <group key={z}>
-              <Alu size={[0.5, 0.05, 0.05]} pos={[x, RAIL_Y + 0.04, z]} />
+              <Alu size={[0.5, 0.05, 0.05]} pos={[x, RAIL_Y, z]} />
               {[-0.22, 0.22].map((dx) => (
                 <group key={dx}>
-                  <Alu size={[0.05, 2.3, 0.05]} pos={[x + dx, 1.15, z]} />
+                  <Alu size={[0.05, RAIL_Y, 0.05]} pos={[x + dx, RAIL_Y / 2, z]} />
                   <Box size={[0.07, 0.02, 0.07]} pos={[x + dx, 0.05, z]} color="#9aa6b2" metal={0.5} shadow={false} />
                 </group>
               ))}
@@ -1006,8 +980,8 @@ function useSignTexture() {
     const g = c.getContext('2d');
     g.fillStyle = '#f7f9fa'; g.fillRect(0, 0, 256, 128);
     g.fillStyle = '#22c55e'; g.fillRect(0, 0, 256, 22);
-    g.fillStyle = '#1e293b'; g.font = 'bold 46px sans-serif'; g.fillText('VALLERY', 18, 80);
-    g.fillStyle = '#64748b'; g.font = '24px sans-serif'; g.fillText('Greenhouse', 20, 112);
+    g.fillStyle = '#1e293b'; g.font = 'bold 46px sans-serif'; g.fillText('MARUL', 18, 80);
+    g.fillStyle = '#64748b'; g.font = '24px sans-serif'; g.fillText('Serası', 20, 112);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     return t;

@@ -2,7 +2,7 @@
 
 Kaynaklar: Kushalappa (2001), BREMCAST, Int. J. Pest Manag.; Wu ve ark. (2002), Phytopathology 92:631
 (güneş doğuşundan sonra >= 3 saat ıslaklık; bu sürede ort. sıcaklık <= 20 °C, sonraki 4 saatte <= 22 °C).
-Gün, seranın yerel saatine (Denver) göre alınır. Kullanım: python -m app.ml.infection (tüm geçmişin özeti)
+Gün, seranın yerel saatine göre alınır. Kullanım: python -m app.ml.infection (12 marul bölmesinin özeti)
 """
 import math
 
@@ -10,7 +10,7 @@ import pandas as pd
 
 # shortcut: yaprak ıslaklığı sensörü yok, nem >= %90 olan saat ıslak sayılır (vekil); sensör gelince doğrudan ölçüm kullanılmalı
 WET_RH, WET_H, T_WET, POST_H, T_POST = 90.0, 3, 20.0, 4, 22.0
-LAT, LON, TZ = 39.74, -104.99, "America/Denver"  # Colorado, yaklaşık (saatlik çözünürlükte yeterli)
+LAT, LON, TZ = 52.03, 4.53, "Europe/Amsterdam"  # marul kaydının serası (Bleiswijk); kabin kurulunca onun konumu
 
 
 def sunrise_hour(day):
@@ -70,15 +70,18 @@ def _selftest():
     late.loc[late.index.hour.isin(range(sr + 2, sr + 6)), "hum"] = 95.0
     assert day_status(late)["morning_wet_h"] == 0, "gün doğumunda kuru başlayan gün sayılmamalı"
     assert day_status(base)["rh_gap"] == 20.0
-    assert 4.5 < sunrise_hour(pd.Timestamp("2026-06-21")) < 6.0 and 6.5 < sunrise_hour(pd.Timestamp("2026-12-21")) < 7.8
+    assert 5.2 < sunrise_hour(pd.Timestamp("2026-06-21")) < 5.6 and 8.6 < sunrise_hour(pd.Timestamp("2026-12-21")) < 9.0
     print("infection self-test ok")
 
 
 if __name__ == "__main__":
     _selftest()
-    from app.ml.forecast import forecaster
-    days = daily(forecaster.load())
-    fav = [x["date"] for x in days if x["favorable"]]
-    print(f"{len(days)} gün | koşulun oluştuğu gün: {len(fav)} {fav[:10]}")
-    print(f"nemin >= %{WET_RH:.0f} olduğu gün: {sum(x['wet_hours'] > 0 for x in days)} | "
-          f"günlük en yüksek nem, medyan: %{pd.Series([x['max_rh'] for x in days]).median():.1f}, en yüksek: %{max(x['max_rh'] for x in days):.1f}")
+    from app.lettuce import harvests, hourly, season
+    print("deney bölme               gün  uygun gün (saatlik ort.)  uygun gün (saatte bir ölçüm yeter)  ıslak saat  Botrytis")
+    for k, h in harvests().items():
+        d = season(*k)
+        mean, peak = hourly(d), hourly(d)
+        peak["hum"] = d["hum"].resample("h").max().values  # kısa nem tepesini kaçırmayan üst sınır
+        a, b = daily(mean), daily(peak)
+        print(f"{k[0]}     {k[1]:18s} {len(a):4d} {sum(x['favorable'] for x in a):14d} {sum(x['favorable'] for x in b):28d} "
+              f"{sum(x['wet_hours'] for x in a):20d} {h['botrytis']:8d}/{h['plants']}")

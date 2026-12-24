@@ -1,4 +1,4 @@
-import { API } from '../../api';
+import { API, recordedText } from '../../api';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import ModelComparison from '../monitoring/ModelComparison';
@@ -25,22 +25,6 @@ function ageText(date, now) {
   return `${Math.round(h / 24)} gün önce`;
 }
 
-// "YYYY-MM-DD HH:MM:SS" America/Denver yerel saati -> gerçek an (tarayıcı saat dilimine bağlı değil)
-const DENVER = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'America/Denver', hourCycle: 'h23',
-  year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric',
-});
-function denverOffset(t) {
-  const p = Object.fromEntries(DENVER.formatToParts(new Date(t)).map((x) => [x.type, +x.value]));
-  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(t / 1000) * 1000;
-}
-function denverToDate(str) {
-  const m = String(str).match(/^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)(?::(\d\d))?/);
-  if (!m) return null;
-  const wall = Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0));
-  return new Date(wall - denverOffset(wall - denverOffset(wall))); // ikinci geçiş: DST sınırı için
-}
-
 const STATE = {
   unk: { label: 'Bilinmiyor', icon: '?' },
   ok: { label: 'Çalışıyor', icon: '✓' },
@@ -53,10 +37,10 @@ const API_DOWN = 'Backend kapalı olabilir. Docker\'ın çalıştığını kontr
 
 async function probe(sensorAt) {
   const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), 15000); // soğuk önbellekte arşiv indirme birkaç saniye sürebilir; erken kesip yanlış "ulaşılamıyor" demesin
+  const timer = setTimeout(() => ctl.abort(), 15000);
   const run = (path) => getJson(path, ctl.signal).then((v) => ({ v }), (e) => ({ e }));
-  const [root, cond, scada, ml] = await Promise.all([
-    run('/'), run('/api/conditions/latest'), run('/api/monitoring/scada'), run('/api/ml/predict_today'),
+  const [root, cond, ml] = await Promise.all([
+    run('/'), run('/api/conditions/latest'), run('/api/ml/predict_today'),
   ]);
   clearTimeout(timer);
 
@@ -65,60 +49,33 @@ async function probe(sensorAt) {
     ? { state: 'bad', detail: 'API yanıt vermiyor.', action: API_DOWN }
     : { state: 'ok', detail: `Backend yanıt veriyor (${API}).` };
 
-  const down = (what) => ({ state: 'bad', detail: `${what} alınamadı.`, action: root.e ? API_DOWN : 'Backend günlüklerine bakın; Verdify erişimi geçici olarak kesilmiş olabilir.' });
+  const down = (what) => ({ state: 'bad', detail: `${what} alınamadı.`, action: root.e ? API_DOWN : 'Backend günlüklerine bakın: docker logs greenhouse_api' });
 
-  // Verdify canlı ölçüm: ölçümün kendi zaman damgası
-  if (cond.e) r.live = down('Canlı ölçüm');
-  else if (!cond.v?.data) r.live = { state: 'bad', detail: 'Canlı ölçüm boş döndü.', action: 'Verdify kaynağı ve yerel arşiv şu an veri vermiyor.' };
-  else {
-    const t = new Date(cond.v.data.time);
-    const h = (Date.now() - t) / 3600000;
-    r.live = isNaN(t)
-      ? { state: 'warn', detail: 'Ölçüm var ancak zaman bilgisi yok.' }
-      : h > 6 ? { state: 'bad', detail: `Son ölçüm ${h.toFixed(1).replace('.', ',')} saat önce.`, since: t, action: 'Verdify sera sensörleri veya kaynak sitesi durmuş olabilir; arayüzdeki değerler eski.' }
-      : h > 2 ? { state: 'warn', detail: 'Ölçümler gecikiyor.', since: t, action: 'Genellikle kısa süreli bir gecikmedir; bir süre sonra yenileyin.' }
-      : { state: 'ok', detail: 'Verdify serasından taze ölçüm geliyor.', since: t };
-  }
-
-  // Saatlik arşiv (Monitoring sayfasının kaynağı)
-  if (scada.e) r.archive = down('Saatlik arşiv');
-  else if (!scada.v?.archive_hour) r.archive = { state: 'warn', detail: 'Arşiv henüz boş.', action: 'Arka plan senkronizasyonu çalışıyorsa birkaç dakika içinde dolar.' };
-  else {
-    const t = denverToDate(scada.v.archive_hour);
-    const h = t ? (Date.now() - t) / 3600000 : NaN;
-    const hs = h.toFixed(1).replace('.', ',');
-    r.archive = isNaN(h)
-      ? { state: 'warn', detail: 'Arşiv saati okunamadı.', action: 'Sunucu arşivi yenileyene kadar bekleyin; arayüzü açık tutun.' }
-      : h > 24 ? { state: 'bad', detail: `Arşivdeki son tam saat ${hs} saat önce.`, since: t, sinceLabel: 'Arşiv saati', action: 'Arşiv günlerdir güncellenmemiş. Sunucu arşivi yenileyene kadar bekleyin ve arayüzü açık tutun.' }
-      : h > 3 ? { state: 'warn', detail: `Arşivdeki son tam saat ${hs} saat önce.`, since: t, sinceLabel: 'Arşiv saati', action: 'Sunucu arşivi yenileyene kadar bekleyin; arayüzü açık tutun.' }
-      : { state: 'ok', detail: `Arşivdeki son tam saat: ${String(scada.v.archive_hour).slice(0, 16)} (sera saati).`, since: t, sinceLabel: 'Arşiv saati' };
-  }
+  // Oynatılan marul kaydı
+  if (cond.e) r.record = down('Kayıt');
+  else r.record = { state: 'ok', detail: `Oynatılan an: ${recordedText(cond.v.data.recorded)}. Canlı ölçüm değildir.`, since: new Date(cond.v.data.time), sinceLabel: 'Gösterilen an' };
 
   // Tahmin modeli
   if (ml.e) r.model = down('Tahmin modeli');
   else if (ml.v?.status && ml.v.status !== 'success') r.model = { state: 'bad', detail: ml.v.message || 'Model tahmin üretemedi.', action: 'Modeli eğitmek için: python -m app.ml.forecast' };
   else {
     const t = ml.v?.as_of ? new Date(ml.v.as_of) : null;
-    const age = ml.v?.data_age_hours;
-    r.model = age > 6
-      ? { state: 'warn', detail: `Tahmin verisi ${String(age).replace('.', ',')} saat önce.`, since: t, action: 'Girdi verisi eskidiği için risk tahmini güncel durumu yansıtmayabilir.' }
-      : { state: 'ok', detail: `Tahmin verisi ${age == null ? 'güncel' : String(age).replace('.', ',') + ' saat önce'}; 6 saatlik VPD tahmini üretiliyor.`, since: t, sinceLabel: 'Veri zamanı' };
+    r.model = { state: 'ok', detail: '6 saatlik VPD tahmini üretiliyor.', since: t, sinceLabel: 'Veri zamanı' };
   }
 
-  // Arayüze akan canlı veri (App'in WebSocket + dakikalık yenilemesi)
+  // Arayüze akan veri (App'in WebSocket + dakikalık yenilemesi)
   r.stream = sensorAt
     ? (Date.now() - sensorAt > 300000
         ? { state: 'warn', detail: 'Bu pencereye 5 dakikadır yeni veri gelmedi.', since: new Date(sensorAt), action: 'Sayfa dakikada bir kendini yeniler; sürerse uygulamayı yeniden başlatın.' }
-        : { state: 'ok', detail: 'Arayüz canlı veri alıyor.', since: new Date(sensorAt), sinceLabel: 'Son alınan' })
+        : { state: 'ok', detail: 'Arayüz veri alıyor.', since: new Date(sensorAt), sinceLabel: 'Son alınan' })
     : { state: 'warn', detail: 'Bu oturumda henüz veri alınmadı.', action: root.e ? API_DOWN : 'Birkaç saniye bekleyin; gelmezse API durumunu kontrol edin.' };
-  if (root.e) for (const k of ['live', 'archive', 'model', 'stream']) r[k] = { state: 'unk', detail: "API'ye ulaşılamadığı için durum bilinmiyor." };
+  if (root.e) for (const k of ['record', 'model', 'stream']) r[k] = { state: 'unk', detail: "API'ye ulaşılamadığı için durum bilinmiyor." };
   return r;
 }
 
 const ROWS = [
   ['api', 'API sunucusu'],
-  ['live', 'Verdify canlı ölçüm'],
-  ['archive', 'Saatlik arşiv'],
+  ['record', 'Marul serası kaydı'],
   ['model', 'Tahmin modeli'],
   ['stream', 'Arayüze veri akışı'],
 ];
@@ -169,7 +126,7 @@ export default function SystemHealth({ sensorData }) {
   const apiDown = res?.api?.state === 'bad';
   const summary = apiDown ? 'API sunucusuna ulaşılamıyor; diğer bileşenlerin durumu da güvenilir değil. Önce arka ucu başlatın.' : {
     load: 'Bileşenler yoklanıyor.',
-    ok: 'Tüm bileşenler yanıt veriyor ve veri güncel.',
+    ok: 'Tüm bileşenler yanıt veriyor.',
     warn: 'Sistem çalışıyor ancak bazı veriler gecikmiş olabilir. Ayrıntılar aşağıda.',
     bad: 'Aşağıdaki kırmızı bileşenlere bakın; her birinin yanında ne yapılacağı yazıyor.',
   }[overall];
@@ -253,7 +210,7 @@ export default function SystemHealth({ sensorData }) {
       <ModelComparison />
 
       <p className="sh-note sh-muted">
-        Veri kaynağı: Verdify (Colorado) seranın herkese açık verisi; yaklaşık saatlik arşive kaydedilir.
+        Veri kaynağı: 3. Otonom Sera Yarışması, Wageningen Üniversitesi, Bleiswijk 2022 (doi.org/10.4121/21960932, CC BY 4.0). Saatler korunur, tarih bugüne kaydırılır.
         Sayfa her 60 saniyede bir kendini yeniler (sekme gizliyken durur).
       </p>
     </main>
