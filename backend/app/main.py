@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from app.alarms import AlarmService
 from app.db import database as db
-from app.lettuce import lettuce
+from app.lettuce import MAX_D, lettuce
 from app.ml.forecast import forecaster
 from app.tasks import Scheduler
 from app.vision import leaf_diagnoser
@@ -151,7 +151,7 @@ def api_ml_alarm_curve():  # alarm_curve.py: alarm eşiği seçimi
 # --- Ölçümler: marul serası kaydı, gerçek tarihleriyle ---
 @app.get("/api/analytics/historical")
 async def api_historical_data(hours: int = 24):
-    return await _thread(lettuce.historical, max(1, min(hours, 720)))  # en fazla 30 gün
+    return await _thread(lettuce.historical, max(1, min(hours, MAX_D * 24)))
 
 
 @app.get("/api/conditions/latest")

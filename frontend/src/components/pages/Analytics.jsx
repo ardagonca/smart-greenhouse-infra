@@ -1,4 +1,4 @@
-import { API, SERA_TZ, VPD_ALARM } from '../../api';
+import { API, MAX_D, SERA_TZ, VPD_ALARM, periodText } from '../../api';
 import React, { useState, useEffect } from 'react';
 import {
   AreaChart, Area, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine
@@ -11,7 +11,7 @@ const RISK_THRESHOLD = 0.5; // olasılık skoru için görsel "yüksek risk" sı
 const VPD_REF_LOW = 0.8; // marul referans aralığının altı (kPa)
 const AXIS = { stroke: '#94a3b8', tick: { fontSize: 11, fill: '#94a3b8' }, tickLine: false, axisLine: false };
 const WET_RH = 85; // mildiyö için ıslaklık eşiğine yakın nem (Overview'daki ıslaklık eşiği %90)
-const RANGES = [{ hours: 24, label: 'Son 24 saat', slug: '24-saat' }, { hours: 168, label: 'Son 7 gün', slug: '7-gun' }, { hours: 720, label: 'Son 30 gün', slug: '30-gun' }];
+const RANGES = [{ hours: 24, label: '24 saat' }, { hours: 168, label: '7 gün' }, { hours: MAX_D * 24, label: 'Dikimden beri' }];
 
 const fmt = (v) => (typeof v === 'number' ? v.toLocaleString('tr-TR', { maximumFractionDigits: 2 }) : v);
 const fullTime = (t) => new Date(t).toLocaleString('tr-TR', { timeZone: SERA_TZ, day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -77,12 +77,12 @@ function Tile({ icon, label, value, d = 1, unit, sub, tone }) {
   );
 }
 
-function downloadCsv(rows, slug) {
+function downloadCsv(rows) {
   const lines = ['zaman,sicaklik_c,nem,vpd_kpa,risk', ...rows.map(d => [d.time, d.temp, d.hum, d.vpd, d.risk].join(','))];
   const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = `gecmis-veri-${slug}.csv`;
+  a.download = `gecmis-veri-${rows[0].time.slice(0, 10)}_${rows[rows.length - 1].time.slice(0, 10)}.csv`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -142,6 +142,8 @@ export default function Analytics() {
   const highVpd = vpds.length - inBand - lowVpd;
   const wet = data.filter(d => typeof d.hum === 'number' && d.hum >= WET_RH).length;
 
+  const period = loading || !data.length ? range.label : periodText(data[0].time, data[data.length - 1].time, range.hours === 24) + (range.hours > 168 ? ` (${Math.round(data.length / 24)} gün)` : '');
+
   const container = { hidden: {}, show: { transition: { staggerChildren: reduce ? 0 : 0.1 } } };
 
   return (
@@ -149,7 +151,7 @@ export default function Analytics() {
       <div className="an-head">
         <div>
           <h2>Geçmiş veri analizi</h2>
-          <p>{range.label} · marul serası kaydı (2022) · sera saati</p>
+          <p>{period} · marul serası kaydı · sera saati</p>
         </div>
         <div className="an-tools">
             <div className="an-seg" role="group" aria-label="Zaman aralığı">
@@ -160,7 +162,7 @@ export default function Analytics() {
                 </button>
               ))}
             </div>
-            {data.length > 0 && <button type="button" className="an-btn" onClick={() => downloadCsv(data, range.slug)}>CSV indir</button>}
+            {data.length > 0 && <button type="button" className="an-btn" onClick={() => downloadCsv(data)}>CSV indir</button>}
         </div>
       </div>
 
