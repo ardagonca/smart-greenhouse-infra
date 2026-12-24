@@ -134,7 +134,8 @@ function modelAlerts(r, alarms) {
   return out;
 }
 
-function ThreeDModel({ active = true, aiRisk, live = true }) {
+function ThreeDModel({ active = true, aiRisk, date }) {
+  const live = !date; // date: takvimden seçilen gün
   // açık alarmlar anlık durumdur: yalnız bugün görünümünde gösterilir (Alerts kartıyla aynı istek, birleştirilir)
   const [alarms, setAlarms] = useState([]);
   useEffect(() => {
@@ -157,6 +158,7 @@ function ThreeDModel({ active = true, aiRisk, live = true }) {
     return () => clearInterval(id);
   }, []);
   const crop = info?.crop;
+  const day = date && crop ? Math.round((new Date(date) - new Date(crop.planted_date)) / 864e5) : crop?.day;
   const field = (label, value) => (
     <div>
       <div style={{color: 'var(--text-muted)'}}>{label}</div>
@@ -220,13 +222,13 @@ function ThreeDModel({ active = true, aiRisk, live = true }) {
           <div style={{display: 'flex', gap: '8px 20px', marginTop: '12px', fontSize: '0.85rem', flexWrap: 'wrap'}}>
             {field('Ürün', crop && `${crop.name} · ${crop.zone}`)}
             {field('Dikim tarihi', crop?.planted_date && new Date(crop.planted_date).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', year: 'numeric' }))}
-            {field('Büyüme günü', crop && `${crop.day} / ${crop.days_total}`)}
+            {field('Büyüme günü', crop && `${day} / ${crop.days_total}`)}
           </div>
         </div>
 
         <div style={{textAlign: 'right'}}>
           <div style={{color: 'var(--text-muted)', fontSize: '0.85rem'}}>Geçmiş kayıt, canlı değil</div>
-          <div style={{fontSize: '1.25rem', fontWeight: '700'}}>{recordedText(info?.time) || '--'}</div>
+          <div style={{fontSize: '1.25rem', fontWeight: '700'}}>{(date ? recordedText(`${date}T00:00`, false) : recordedText(info?.time)) || '--'}</div>
         </div>
       </div>
     </div>

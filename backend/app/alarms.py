@@ -59,27 +59,31 @@ class AlarmService:
             pr = alarm_priority(r["alarm_active"], await self.db.latest_leaf(), datetime.now(timezone.utc))
             await self.db.sync_alarm(r["alarm_active"], pr, r["predicted_vpd_6h"])
 
-    def _replayed(self, leaf):
-        """Oynatılan kaydın son 14 günündeki alarmlar, yeniden eskiye (alarm_events ile aynı biçim)."""
-        times, preds = self.forecaster.series(self.source.window(hours=self.HISTORY_H))
+    def _replayed(self, leaf, date=None):
+        """Oynatılan kaydın son 14 günündeki alarmlar, yeniden eskiye (alarm_events ile aynı biçim).
+        date: yalnız o güne değen alarmlar; gece yarısını aşan alarmın kapanışı görünsün diye ertesi günle birlikte hesaplanır."""
+        end = str(datetime.fromisoformat(date).date() + timedelta(days=1)) if date else None
+        times, preds = self.forecaster.series(self.source.window(end, self.HISTORY_H))
         out = []
         for s, e in blocks(alarm_series(preds, times)):
+            if date and not str(times[s].date()) <= date <= str(times[e].date()):
+                continue
             is_open = e == len(times) - 1
             i = int(times[s].timestamp() // 3600)
             out.append({"id": i, "opened_at": times[s].isoformat(), "closed_at": None if is_open else times[e + 1].isoformat(),
-                        "priority": alarm_priority(True, leaf, datetime.now(timezone.utc)) if is_open else "normal",
+                        "priority": alarm_priority(True, leaf, datetime.now(timezone.utc)) if is_open and not date else "normal",
                         "min_pred_vpd": round(float(preds[s:e + 1].min()), 3), "acknowledged_at": self._acked.get(i)})
         return out[::-1]
 
-    async def list(self, limit):
-        if not self.source.recorded:
+    async def list(self, limit, date=None):
+        if not self.source.recorded:  # shortcut: canlı kaynakta date yok sayılır; kabin bağlanınca list_alarms'a tarih süzgeci ekle
             return await self.db.list_alarms(limit)
-        return (await asyncio.to_thread(self._replayed, await self.db.latest_leaf()))[:limit]
+        return (await asyncio.to_thread(self._replayed, await self.db.latest_leaf(), date))[:limit]
 
-    async def ack(self, alarm_id):
+    async def ack(self, alarm_id, date=None):
         if not self.source.recorded:
             return await self.db.ack_alarm(alarm_id)
-        found = any(a["id"] == alarm_id for a in await self.list(200))
+        found = any(a["id"] == alarm_id for a in await self.list(200, date))
         if found:
             self._acked.setdefault(alarm_id, datetime.now(timezone.utc).isoformat())
         return found
@@ -109,6 +113,11 @@ if __name__ == "__main__":
         assert ev and len({e["id"] for e in ev}) == len(ev) and all(e["closed_at"] is None or e["closed_at"] > e["opened_at"] for e in ev)
         assert await a.ack(ev[-1]["id"]) and not await a.ack(-1)
         assert (await a.list(200))[-1]["acknowledged_at"]
+        for x in ev:  # gün gün istenen liste, 14 günlük listeyle aynı alarmları vermeli
+            if x["closed_at"] and x is not ev[-1]:
+                day = await a.list(200, x["opened_at"][:10])
+                assert x["id"] in [d["id"] for d in day] and all(d["opened_at"][:10] <= x["opened_at"][:10] for d in day)
+        assert ev[-1]["id"] not in [d["id"] for d in await a.list(200, lettuce.info()["last_day"])]
         print(len(ev), "alarm / 14 gün;", ev[0])
 
     asyncio.run(replay())
