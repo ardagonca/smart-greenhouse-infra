@@ -382,7 +382,7 @@ export default function Monitoring({ active = true }) {
             <p className="mn-meta">{activeModalActuator.description}</p>
             <dl className="mn-dl">
               <dt>Mevcut durum</dt><dd><ActPill status={activeModalActuator.status} /></dd>
-              <dt>Son 24 saat çalışma</dt><dd>{activeModalActuator.runtime_min ?? '--'} dk</dd>
+              <dt>24 saatlik çalışma</dt><dd>{activeModalActuator.runtime_min ?? '--'} dk{scadaData?.time && ` (${recordedText(scadaData.time)} itibarıyla)`}</dd>
               <dt>Veri kaynağı</dt><dd>Marul serası kaydı (Wageningen, 2022)</dd>
             </dl>
           </motion.div>
