@@ -178,7 +178,7 @@ export default function Monitoring({ active = true }) {
   const hum = facility.humidity_pct ?? null;
   const dewC = facility.dew_point_c ?? null;
   const dewMargin = temp != null && dewC != null ? temp - dewC : null; // büyük sayı ve marj aynı anlık kaynaktan
-  const updatedText = down ? (lastOk ? `Bağlantı yok · son güncelleme ${hhmm(lastOk)}` : 'Bağlantı yok · veri alınamadı') : lastOk ? `Kayıt · ${recordedText(scadaData?.recorded)}` : 'Veri bekleniyor';
+  const updatedText = down ? (lastOk ? `Bağlantı yok · son güncelleme ${hhmm(lastOk)}` : 'Bağlantı yok · veri alınamadı') : lastOk ? `Kayıt · ${recordedText(scadaData?.time)}` : 'Veri bekleniyor';
 
   const isOn = (s) => s === 'RUNNING' || s === 'ACTIVE' || s === 'OPEN';
   const runningCount = actuators.filter(a => isOn(a.status)).length;

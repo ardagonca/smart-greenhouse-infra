@@ -20,6 +20,7 @@ function ClimateTrends({ selectedDate }) {
 
   useEffect(() => {
     setLoading(true);
+    if (!selectedDate) return;
     const load = () => sharedJson(`${API}/api/trends/date?date=${selectedDate}`)
       .then(json => {
         if (json && json.data) {
