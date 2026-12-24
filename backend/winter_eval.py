@@ -6,41 +6,34 @@ kış alarmları iyileşiyor mu?
 Bölme (önceden sabit): son 14 gün KİLİTLİ TEST, ondan önceki 14 gün DOĞRULAMA. Aday seçimi yalnız doğrulama MAE'sine göre;
 test sonuçları seçimi etkilemez. Her eğitim, değerlendirilen dönemden GAP saat önce biter.
 """
-import io
 import json
 import os
 
 import numpy as np
 import pandas as pd
-import requests
 from sklearn.ensemble import HistGradientBoostingRegressor
 
 from app.ml.forecast import GAP, HOR, THR, WIN, alarm_series, tab
 from app import public_data as pdata
 from eval_models import alarm_eval, lead_summary, metrics, paired_diff
 
-CACHE = os.path.join(os.path.dirname(__file__), "data", "verdify_history.csv")
+CACHE = os.path.join(os.path.dirname(__file__), "data", "verdify_hourly.csv")  # eski verdify_history.csv'nin sütunları artık yayınlanmıyor, üstüne yazma
 OUT = os.path.join(os.path.dirname(__file__), "app", "ml", "winter_eval.json")
 BASE = ["temp", "hum", "vpd"]
 EQUIP = ["heat", "fog", "vent", "fan"]  # saatlik çalışma dakikası (geçmiş 24 saat; geleceği görmez)
 CANDS = {"A: yalnız iç iklim (canlı model)": (BASE, None),
          "B: + ekipman": (BASE + EQUIP, None),
-         "C: + ekipman + giriş havası": (BASE + EQUIP + ["intake"], None),
-         "C+w: C, son verilere ağırlık": (BASE + EQUIP + ["intake"], 30)}  # yarılanma süresi (gün)
+         "C: + ekipman + dış hava": (BASE + EQUIP + ["outdoor"], None),
+         "C+w: C, son verilere ağırlık": (BASE + EQUIP + ["outdoor"], 30)}  # yarılanma süresi (gün)
 TEST_D = VAL_D = 14
-ALL = BASE + EQUIP + ["intake"]
+ALL = BASE + EQUIP + ["outdoor"]
 
 
 def history():
-    """Günlük 30 günlük arşivlerden ~25 günde bir dosya alınıp birleştirilir (yeni dosya aynı saati düzeltirse o kazanır)."""
+    """Verdify'ın tüm saatlik geçmişi, 6 saat önbellekli."""
     if os.path.exists(CACHE) and (pd.Timestamp.now() - pd.Timestamp(os.path.getmtime(CACHE), unit="s")).total_seconds() < 6 * 3600:
         return pd.read_csv(CACHE, parse_dates=["t"])
-    m = requests.get(f"{pdata.LAB}/static/data/hourly-performance/manifest.json", headers=pdata.H, timeout=30).json()
-    files = m["archives"][::25] + [m["archives"][-1]]  # en yeniden en eskiye
-    parts = [pd.read_csv(io.StringIO(requests.get(pdata.LAB + f["url"], headers=pdata.H, timeout=60).text)) for f in files]
-    df = pd.concat(parts[::-1])  # eskiden yeniye: drop_duplicates(keep="last") en yeni dosyayı tutar
-    df["t"] = pd.to_datetime(df["hour_start_utc"], utc=True)
-    df = df.drop_duplicates("t", keep="last").sort_values("t")
+    df = pdata.hourly().drop_duplicates("t", keep="last").sort_values("t")
     os.makedirs(os.path.dirname(CACHE), exist_ok=True)
     df.to_csv(CACHE, index=False)
     return df
@@ -49,13 +42,13 @@ def history():
 def frame(raw):
     c = lambda f: (f - 32) * 5 / 9
     g = lambda *cols: sum(raw[k].fillna(0) for k in cols if k in raw)
-    df = pd.DataFrame({"temp": c(raw["temp_avg_f"]), "vpd": raw["vpd_avg_kpa"], "intake": c(raw["temp_intake_f"]),
-                       "heat": g("runtime_heat1_min", "runtime_heat2_min"), "fog": g("runtime_fog_min", "runtime_mister_any_min"),
+    df = pd.DataFrame({"temp": c(raw["temp_avg_f"]), "vpd": raw["vpd_avg_kpa"], "outdoor": c(raw["outdoor_temp_f"]),
+                       "heat": g("runtime_heat1_min", "runtime_heat2_min"), "fog": g("runtime_fog_min", "mist_center_min", "mist_south_min", "mist_west_min"),
                        "vent": g("runtime_vent_min"), "fan": g("runtime_fan1_min", "runtime_fan2_min")}).set_index(raw["t"].values)
     df.index = pd.DatetimeIndex(df.index, tz="UTC")
     df["hum"] = [pdata.rh_from(t, v) if t == t and v == v else np.nan for t, v in zip(df["temp"], df["vpd"])]
     df = df.asfreq("h")
-    clim = ["temp", "hum", "vpd", "intake"]
+    clim = ["temp", "hum", "vpd", "outdoor"]
     df[clim] = df[clim].interpolate(limit=3)
     return df
 
