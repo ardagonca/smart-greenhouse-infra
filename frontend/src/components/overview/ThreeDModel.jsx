@@ -1,4 +1,4 @@
-import { API, sharedJson } from '../../api';
+import { API, recordedText, SERA_TZ, sharedJson } from '../../api';
 import React, { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
@@ -122,12 +122,12 @@ function modelAlerts(r, alarms) {
   const out = alarms.filter((a) => !a.closed_at).map((a) => ({
     key: `alarm${a.id}`, tone: a.acknowledged_at ? "mid" : "high",
     title: `Açık alarm${a.priority === "high" ? " · yüksek öncelik" : ""}`,
-    sub: [a.min_pred_vpd != null && `VPD tahmini ${a.min_pred_vpd.toFixed(2).replace(".", ",")} kPa`, `${new Date(a.opened_at).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })} itibarıyla`, a.acknowledged_at && "görüldü"].filter(Boolean).join(" · "),
+    sub: [a.min_pred_vpd != null && `VPD tahmini ${a.min_pred_vpd.toFixed(2).replace(".", ",")} kPa`, `${new Date(a.opened_at).toLocaleTimeString("tr-TR", { timeZone: SERA_TZ, hour: "2-digit", minute: "2-digit" })} itibarıyla`, a.acknowledged_at && "görüldü"].filter(Boolean).join(" · "),
   }));
   if (!r || r.risk_probability == null) return out;
   const pct = `%${Math.round(r.risk_probability * 100)}`;
-  if (r.is_high_risk) out.push({ key: "risk", tone: "high", title: "Yüksek hastalık riski", sub: `${pct} · müdahale gerekli` });
-  else if (r.risk_probability >= 0.3) out.push({ key: "risk", tone: "mid", title: "Orta hastalık riski", sub: pct });
+  if (r.is_high_risk) out.push({ key: "risk", tone: "high", title: "Yüksek nem riski", sub: `${pct} · 6 saat içinde çok nemli` });
+  else if (r.risk_probability >= 0.3) out.push({ key: "risk", tone: "mid", title: "Orta nem riski", sub: pct });
   if (r.infection?.favorable) out.push({ key: "inf", tone: "high", title: "Mildiyö koşulu", sub: `${r.infection.morning_wet_h} sa yüksek nem` });
   if (r.is_high_risk && r.priority === "high") out.push({ key: "leaf", tone: "high", title: "Yaprak bulgusu", sub: "Neme bağlı belirti" });
   if (r.is_high_risk && r.advice?.length) out.push({ key: "adv", tone: "mid", title: "Öneri", sub: String(r.advice[0]).split(":")[0] });
@@ -147,7 +147,7 @@ function ThreeDModel({ active = true, aiRisk, live = true }) {
   const alerts = useMemo(() => modelAlerts(aiRisk, alarms), [aiRisk, alarms]);
   const [close, setClose] = useState(false);
   const [isRotating, setIsRotating] = useState(false); // açılışta sabit referans açısı; oynat düğmesiyle döner
-  // Verdify API: sera adı, aktif ürün, bugünkü enerji. Olmayan alan '--' gösterilir (sabit/uydurma değer yok)
+  // Sera adı ve ürün kaydı. Olmayan alan '--' gösterilir (sabit/uydurma değer yok)
   const [info, setInfo] = useState(null);
   useEffect(() => {
     const load = () => fetch(`${API}/api/greenhouse/info`)
@@ -157,10 +157,6 @@ function ThreeDModel({ active = true, aiRisk, live = true }) {
     return () => clearInterval(id);
   }, []);
   const crop = info?.crop;
-  const kwh = info?.energy?.modeled_kwh;
-  const part = info?.energy?.measured_partial_kwh;
-  const n1 = (v) => v.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
-  const STAGE = { vegetative: 'Vejetatif', seedling: 'Fide', flowering: 'Çiçeklenme', fruiting: 'Meyve', harvest: 'Hasat', germination: 'Çimlenme' };
   const field = (label, value) => (
     <div>
       <div style={{color: 'var(--text-muted)'}}>{label}</div>
@@ -219,19 +215,18 @@ function ThreeDModel({ active = true, aiRisk, live = true }) {
       <div className="overlay-info">
         <div>
           <h2>{info?.name || 'Sera'}</h2>
-          <p style={{color: 'var(--text-muted)', fontSize: '0.9rem'}}>{crop?.zone ? `Bölge: ${crop.zone[0].toUpperCase()}${crop.zone.slice(1)}` : 'Verdify'}</p>
+          <p style={{color: 'var(--text-muted)', fontSize: '0.9rem'}}>{info?.source || '--'}</p>
 
           <div style={{display: 'flex', gap: '8px 20px', marginTop: '12px', fontSize: '0.85rem', flexWrap: 'wrap'}}>
-            {field('Ürün', crop && [crop.name, crop.variety].filter(Boolean).join(' · '))}
-            {field('Ekim tarihi', crop?.planted_date && new Date(crop.planted_date).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', year: 'numeric' }))}
-            {field('Evre', crop?.stage && (STAGE[crop.stage] || crop.stage))}
+            {field('Ürün', crop && `${crop.name} · ${crop.zone}`)}
+            {field('Dikim tarihi', crop?.planted_date && new Date(crop.planted_date).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', year: 'numeric' }))}
+            {field('Büyüme günü', crop && `${crop.day} / ${crop.days_total}`)}
           </div>
         </div>
 
         <div style={{textAlign: 'right'}}>
-          <div style={{fontSize: '2rem', fontWeight: '700'}}>{kwh == null ? '--' : n1(kwh)} <span style={{fontSize: '1rem', color: 'var(--text-muted)'}}>kWh</span></div>
-          <div style={{color: 'var(--text-muted)', fontSize: '0.85rem'}}>Bugünkü enerji (model)</div>
-          {part != null && <div style={{color: 'var(--text-muted)', fontSize: '0.75rem', marginTop: 2}}>Sayaç ölçümü {n1(part)} kWh · kısmi</div>}
+          <div style={{color: 'var(--text-muted)', fontSize: '0.85rem'}}>Geçmiş kayıt, canlı değil</div>
+          <div style={{fontSize: '1.25rem', fontWeight: '700'}}>{recordedText(info?.recorded) || '--'}</div>
         </div>
       </div>
     </div>

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { API, sharedJson } from '../../api';
+import { API, SERA_TZ, sharedJson } from '../../api';
 
-const fmt = (t) => new Date(t).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const fmt = (t) => new Date(t).toLocaleString('tr-TR', { timeZone: SERA_TZ, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 export default function Alerts({ aiRisk }) {
   const [history, setHistory] = useState([]);
@@ -30,21 +30,21 @@ export default function Alerts({ aiRisk }) {
   const riskPct = riskLevel === 'loading' ? null : pct(prob * 100);
   const rhPct = pct(inf?.max_rh);
   const bars = [
-    { label: 'Hastalık riski', v: riskPct, tone: riskLevel === 'high' ? 'high' : riskLevel === 'moderate' ? 'mid' : 'low' },
+    { label: 'Nem riski', v: riskPct, tone: riskLevel === 'high' ? 'high' : riskLevel === 'moderate' ? 'mid' : 'low' },
     { label: 'En yüksek nem', v: rhPct, tone: rhPct == null ? 'low' : rhPct >= 90 ? 'high' : rhPct >= 80 ? 'mid' : 'low' },
   ];
   const MSG = {
     loading: ['none', 'Yapay zekâ verisi yok', 'Bu tarih için risk hesabı bulunmuyor.'],
-    low: ['low', 'Koşullar uygun', `Hastalık riski %${(prob * 100).toFixed(1)} (düşük)`],
-    moderate: ['moderate', 'Orta risk uyarısı', `Hastalık riski %${(prob * 100).toFixed(1)} (dikkat)`],
-    high: ['high', 'Yüksek hastalık riski', `Olasılık %${(prob * 100).toFixed(1)} (müdahale gerekli)`],
+    low: ['low', 'Koşullar uygun', `6 saat içinde çok nemli ortam olasılığı %${(prob * 100).toFixed(1)} (düşük)`],
+    moderate: ['moderate', 'Orta risk uyarısı', `6 saat içinde çok nemli ortam olasılığı %${(prob * 100).toFixed(1)} (dikkat)`],
+    high: ['high', 'Nem alarmı açık', `6 saat içinde çok nemli ortam olasılığı %${(prob * 100).toFixed(1)}`],
   }[riskLevel];
 
   return (
     <div className="panel ov-card">
       <div className="ov-head">
         <h3>Sistem sağlığı</h3>
-        <span className="ov-sub">Yapay zekâ · mildiyö</span>
+        <span className="ov-sub">Nem ve mildiyö</span>
       </div>
 
       <p className="ov-attn">{riskLevel === 'loading' ? 'Risk verisi bekleniyor' : <><b>{alertCount}</b>{alertCount ? 'uyarı dikkat gerektiriyor' : 'uyarı yok, her şey yolunda'}</>}</p>
@@ -79,7 +79,7 @@ export default function Alerts({ aiRisk }) {
 
       {history.length > 0 && (
         <div className="ov-hist-list">
-          <span>Alarm geçmişi</span>
+          <span>Kayıttaki alarmlar</span>
           {history.map(a => (
             <div key={a.id} className="ov-hist-row">
               <span>

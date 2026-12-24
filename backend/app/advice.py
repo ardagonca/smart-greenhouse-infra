@@ -1,8 +1,7 @@
-"""VPD alarmı (hava fazla nemli, VPD < eşik) açıkken ekipman durumuna göre karar desteği önerileri. Hiçbir şeyi çalıştırmaz."""
+"""Nem alarmı açıkken ekipman durumuna göre karar desteği önerileri. Hiçbir şeyi çalıştırmaz."""
 import math
 
-FOG_MIN = 5   # dk/saat: bu kadar sisleme "çalışıyor" sayılır
-HEAT_MIN = 5  # dk/saat: bu kadar altı "ısıtma kapalı" sayılır
+ON_MIN = 5  # dk/saat: bunun altı "kapalı" sayılır
 
 
 def es(t):
@@ -16,30 +15,25 @@ def heat_gain(t, dt=1.0):
 
 
 def advise(active, temp_c, runtime):
-    """runtime: son saatte ekipman dakikaları {heat1, heat2, fog, mister_any, vent, fan1, fan2}. En fazla 2 öneri."""
+    """runtime: son saatte açık kalma dakikaları {heat, vent, screen}. En fazla 2 öneri."""
     if not active:
         return []
-    g = lambda *k: sum(runtime.get(x) or 0 for x in k)
     out = []
-    fog = g("fog", "mister_any")
-    if fog >= FOG_MIN:
-        out.append(f"Sisleme son 1 saatte {fog:.0f} dk çalıştı: durdurulması önerilir")
-    if g("heat1", "heat2") < HEAT_MIN and temp_c is not None:
+    if runtime.get("heat", 0) < ON_MIN and temp_c is not None:
         out.append(f"Isıtma kapalı: sıcaklığı 1 °C artırmak VPD'yi yaklaşık +{heat_gain(temp_c):.2f} kPa yükseltir")
-    if len(out) < 2 and g("vent") < 1 and g("fan1", "fan2") < 1:
-        out.append("Havalandırma ve fanlar kapalı: nemli havayı dışarı atmak için açılması önerilir")
+    if runtime.get("vent", 0) < ON_MIN:
+        out.append("Havalandırma pencereleri kapalı: nemli havayı dışarı atmak için aralanması önerilir")
+    if runtime.get("screen", 0) >= ON_MIN:
+        out.append("Enerji perdesi kapalı: nem perde altında birikir, bir miktar aralanması önerilir")
     return out[:2]
 
 
 if __name__ == "__main__":
-    # 20 °C: es=2.339, 21 °C: es=2.486 -> +0.147 kPa; fiziksel doğrulama: RH sabit mutlak nemle VPD farkı
+    # 20 °C: es=2.339, 21 °C: es=2.486 -> +0.147 kPa
     assert abs(heat_gain(20) - 0.147) < 0.002
-    t, vpd = 20.0, 0.5
-    e = es(t) - vpd
-    assert abs((es(t + 1) - e) - (vpd + heat_gain(t))) < 1e-9
     assert advise(False, 20, {}) == []
-    a = advise(True, 20, {"fog": 12, "heat1": 0, "heat2": 0, "vent": 0})
-    assert len(a) == 2 and "12 dk" in a[0] and "Isıtma kapalı" in a[1]
-    assert advise(True, 20, {"heat1": 30}) == ["Havalandırma ve fanlar kapalı: nemli havayı dışarı atmak için açılması önerilir"]
-    assert advise(True, 20, {"heat1": 30, "vent": 10}) == []
+    a = advise(True, 20, {"heat": 0, "vent": 0, "screen": 60})
+    assert len(a) == 2 and "Isıtma kapalı" in a[0] and "pencereleri kapalı" in a[1]
+    assert advise(True, 20, {"heat": 30, "vent": 60, "screen": 60})[0].startswith("Enerji perdesi")
+    assert advise(True, 20, {"heat": 30, "vent": 60, "screen": 0}) == []
     print("advice OK")

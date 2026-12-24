@@ -1,4 +1,4 @@
-import { API } from '../../api';
+import { API, recordedText } from '../../api';
 import React, { useState, useEffect } from 'react';
 import { MapContainer, TileLayer, Marker, ZoomControl, Polygon, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
@@ -24,7 +24,6 @@ export default function WeatherMap({ sensorData }) {
     return null;
   };
   
-  // Gerçek veri: Grafana (dış ortam güneş radyasyonu ve iç ortam çiğ noktası)
   const RANGE = { 'REAL TIME': 'day', WEEKLY: 'week', MONTHLY: 'month' };
   const [solarTrend, setSolarTrend] = useState([]);
   const [dewTrend, setDewTrend] = useState([]);
@@ -59,12 +58,9 @@ export default function WeatherMap({ sensorData }) {
     return () => clearInterval(interval);
   }, []);
 
-  // Longmont, Colorado coordinates for the map
-  const mapCenter = [40.1672, -105.1019];
-
   const temp = weatherData?.temperature_c != null ? weatherData.temperature_c.toFixed(1).replace('.', ',') : '--';
   const humidity = weatherData?.humidity != null ? weatherData.humidity.toFixed(0) : '--';
-  const rainChance = weatherData?.precip_prob_pct != null ? weatherData.precip_prob_pct.toFixed(0) : '--';
+  const rain = weatherData ? (weatherData.raining ? 'Var' : 'Yok') : '--';
   const windSpeed = weatherData?.wind_speed_kmh != null ? weatherData.wind_speed_kmh.toFixed(1) : '--';
   
   // Use solar irradiance instead of PM2.5 since we have outdoor solar data
@@ -95,7 +91,7 @@ export default function WeatherMap({ sensorData }) {
     return points;
   };
 
-  const centerPos = [40.1672, -105.1019];
+  const centerPos = [52.03, 4.53]; // Bleiswijk, Hollanda (kaydın serası)
 
   // Calculate dynamic scale factor so bubbles scale and move inwards/outwards naturally when zooming
   const baseZoom = 11;
@@ -110,9 +106,8 @@ export default function WeatherMap({ sensorData }) {
       <div class="floating-bubbles-map-anchored" style="transform: scale(${clampedScale}); transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);">
         <div class="bubble bubble-rain">
           <div class="b-icon"><i></i><i></i><i></i></div>
-          <div class="label">Yağış olasılığı</div>
-          <div class="value">${rainChance}</div>
-          <div class="unit">%</div>
+          <div class="label">Yağış</div>
+          <div class="value">${rain}</div>
         </div>
         <div class="bubble bubble-temp">
           <div class="b-icon"><i></i><i></i><i></i></div>
@@ -212,13 +207,13 @@ export default function WeatherMap({ sensorData }) {
           <div className="ov-head" style={{ width: '100%' }}>
             <div>
               <h3>Rüzgâr</h3>
-              <p className="ov-sub">Dış ortam · yön ve hız</p>
+              <p className="ov-sub">Dış ortam · {weatherData?.recorded ? `kayıt ${recordedText(weatherData.recorded)}` : 'yön ve hız'}</p>
             </div>
           </div>
           <div className="airflow-content">
             <div className="ov-big wm-wind"><b><CountUp value={windSpeed} /></b><small>km/sa</small></div>
 
-            <div className="compass-radar" role="img" aria-label={`Rüzgâr yönü ${Math.round(windDir)} derece`}>
+            <div className="compass-radar" role="img" aria-label={weatherData?.wind_direction_deg != null ? `Rüzgâr yönü ${Math.round(windDir)} derece` : 'Rüzgâr yönü yok'}>
               <div className="compass-center">
                 <span className="val">{windSpeedNum > 0 ? (windSpeedNum / 3.6).toFixed(1).replace('.', ',') : '0,0'}</span>
                 <span className="unit">m/s</span>
@@ -232,7 +227,7 @@ export default function WeatherMap({ sensorData }) {
               <span className="dot dot-sw"></span>
               <span className="dot dot-nw"></span>
 
-              <motion.div className="wind-pointer" animate={{ rotate: windDir }} transition={{ type: 'spring', stiffness: 60, damping: 14 }} />
+              {weatherData?.wind_direction_deg != null && <motion.div className="wind-pointer" animate={{ rotate: windDir }} transition={{ type: 'spring', stiffness: 60, damping: 14 }} />}
             </div>
           </div>
           <div className={`ov-msg ${weatherData?.wind_speed_kmh == null ? 'none' : 'low'}`} style={{ width: '100%', boxSizing: 'border-box' }}>

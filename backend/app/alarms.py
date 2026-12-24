@@ -3,6 +3,7 @@ import asyncio
 from datetime import datetime, timedelta, timezone
 
 from app.advice import advise
+from app.ml.forecast import alarm_series, blocks
 
 LEAF_TTL_H, LEAF_MOIST_MIN = 24, 0.5
 
@@ -17,21 +18,27 @@ def alarm_priority(alarm, leaf, now):
 
 
 class AlarmService:
-    def __init__(self, db, forecaster, verdify):
-        self.db, self.forecaster, self.verdify = db, forecaster, verdify
+    HISTORY_H = 14 * 24
+
+    def __init__(self, db, forecaster, source):
+        self.db, self.forecaster, self.source = db, forecaster, source
+        self._acked = {}  # shortcut: kayıt oynatılırken "gördüm" onayı yalnız bellekte; kabin bağlanınca alarm_events kullanılır
+
+    def _predict(self, end_date):
+        r = self.forecaster.predict(self.source.window(end_date))
+        return {**r, "recorded": r["as_of"], "as_of": self.source.shown_at(r["as_of"])}
 
     async def forecast(self, end_date=None):
         try:
-            return {"status": "success", **await asyncio.to_thread(self.forecaster.predict, end_date)}
+            return {"status": "success", **await asyncio.to_thread(self._predict, end_date)}
         except Exception as e:
             return {"status": "error", "message": str(e)}
 
     def advice(self, active):
-        """Verdify'ın canlı iç sıcaklığı ve son saatlik ekipman çalışma süreleriyle öneri listesi."""
+        """Son bir saatin ekipman durumu ve iç sıcaklıkla öneri listesi."""
         if not active:
             return []
-        _, last, _ = self.verdify.runtime_last_hours(1)
-        return advise(active, self.verdify.zones_now()["center"]["temp_c"], last)
+        return advise(active, self.source.scada()["facility"]["temperature_c"], self.source.runtime_last_hours(1))
 
     async def today(self):
         """Bugünkü tahmin + yaprak önceliği + öneriler (Overview kartları)."""
@@ -41,19 +48,42 @@ class AlarmService:
         leaf = await self.db.latest_leaf()
         r["priority"] = alarm_priority(r["alarm_active"], leaf, datetime.now(timezone.utc))
         r["leaf_moist_prob"] = leaf["moist_prob"]
-        try:
-            r["advice"] = await asyncio.to_thread(self.advice, r["alarm_active"])
-        except Exception as e:  # Verdify erişilemezse tahmin yanıtı yine de dönsün
-            print(f"advice: {e}")
-            r["advice"] = []
+        r["advice"] = await asyncio.to_thread(self.advice, r["alarm_active"])
         return r
 
     async def sync(self):
-        """Alarm geçişini olaylara yazar; veri hatasında olaya dokunmaz."""
+        """Alarm geçişini olaylara yazar; veri hatasında olaya dokunmaz. Geçmiş kayıt oynatılırken yazılmaz: gerçek alarm değildir."""
+        if self.source.recorded:
+            return
         r = await self.forecast()
         if r["status"] == "success":
             pr = alarm_priority(r["alarm_active"], await self.db.latest_leaf(), datetime.now(timezone.utc))
             await self.db.sync_alarm(r["alarm_active"], pr, r["predicted_vpd_6h"])
+
+    def _replayed(self, leaf):
+        """Oynatılan kaydın son 14 günündeki alarmlar, yeniden eskiye (alarm_events ile aynı biçim)."""
+        times, preds = self.forecaster.series(self.source.window(hours=self.HISTORY_H))
+        out = []
+        for s, e in blocks(alarm_series(preds, times)):
+            is_open = e == len(times) - 1
+            i = int(times[s].timestamp() // 3600)
+            out.append({"id": i, "opened_at": self.source.shown_at(times[s]), "closed_at": None if is_open else self.source.shown_at(times[e + 1]),
+                        "priority": alarm_priority(True, leaf, datetime.now(timezone.utc)) if is_open else "normal",
+                        "min_pred_vpd": round(float(preds[s:e + 1].min()), 3), "acknowledged_at": self._acked.get(i)})
+        return out[::-1]
+
+    async def list(self, limit):
+        if not self.source.recorded:
+            return await self.db.list_alarms(limit)
+        return (await asyncio.to_thread(self._replayed, await self.db.latest_leaf()))[:limit]
+
+    async def ack(self, alarm_id):
+        if not self.source.recorded:
+            return await self.db.ack_alarm(alarm_id)
+        found = any(a["id"] == alarm_id for a in await self.list(200))
+        if found:
+            self._acked.setdefault(alarm_id, datetime.now(timezone.utc).isoformat())
+        return found
 
 
 if __name__ == "__main__":
@@ -64,4 +94,23 @@ if __name__ == "__main__":
     assert alarm_priority(True, leaf, t + timedelta(hours=25)) == "normal"  # bayat yaprak sonucu
     assert alarm_priority(True, {"time": t, "moist_prob": 0.3}, t) == "normal"
     assert alarm_priority(True, {"time": None, "moist_prob": None}, t) == "normal"
+
+    from types import SimpleNamespace
+    from app.lettuce import lettuce
+    from app.ml.forecast import forecaster
+
+    async def none():
+        return {"time": None, "moist_prob": None}
+
+    async def replay():  # db yalnız yaprak sonucunu verir: sync/list/ack alarm_events'e dokunursa AttributeError
+        a = AlarmService(SimpleNamespace(latest_leaf=none), forecaster, lettuce)
+        assert (await a.today())["status"] == "success"
+        await a.sync()
+        ev = await a.list(200)
+        assert ev and len({e["id"] for e in ev}) == len(ev) and all(e["closed_at"] is None or e["closed_at"] > e["opened_at"] for e in ev)
+        assert await a.ack(ev[-1]["id"]) and not await a.ack(-1)
+        assert (await a.list(200))[-1]["acknowledged_at"]
+        print(len(ev), "alarm / 14 gün;", ev[0])
+
+    asyncio.run(replay())
     print("OK")

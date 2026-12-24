@@ -1,11 +1,12 @@
-"""Zaman bazlı (walk-forward) değerlendirme: VPD tahmini + risk kuralı, temel modeller, güven aralıkları, kalibrasyon, alarm.
-Çalıştır: docker exec greenhouse_api python eval_models.py
+"""6 saatlik VPD tahmini: marul kaydında deney dışarıda bırakarak değerlendirme + başka serada (Verdify) sınama.
+Çalıştır: docker exec greenhouse_api python eval_models.py        -> app/ml/eval_results.json
 
 Protokol (sızıntı önlemleri):
-- Hedef: t+1..t+6 ortalama VPD; girdi: t'ye kadar 24 saat. Risk = hedef < 0.8 kPa (kural tahmin üzerinde).
-- Genişleyen pencereli 5 ardışık test bloğu; eğitim-test arası 30 saat boşluk (pencere + ufuk).
-- Ölçekleme/normalizasyon ve sigma yalnızca eğitim kısmından. Hiperparametreler sabit, test üzerinde ayar YOK.
-- Güven aralığı: tahminler birleştirilip 7 günlük blok bootstrap (günler korelasyonlu).
+- Hedef: t+1..t+6 ortalama VPD; girdi: t'ye kadar 24 saat. Risk = hedef < THR (kural tahmin üzerinde).
+- 1. deneyle (kış) eğit, 2. deneyde (ilkbahar) sına; sonra tersi. Aynı deneyin bölmeleri aynı havayı paylaştığı için birlikte ayrılır.
+- Ölçekleme/normalizasyon yalnız eğitim deneyinden. Hiperparametreler sabit, test üzerinde ayar YOK.
+- Güven aralığı: deney-hafta blok bootstrap (aynı haftanın 6 bölmesi tek blok; bölmeler bağımsız sayılmaz).
+- Verdify: orkide ağırlıklı, Colorado'da, başka bir sera. Eğitime hiç girmez; canlı model (yalnız 2. deney) olduğu gibi uygulanır.
 """
 import json
 import os
@@ -14,13 +15,12 @@ import numpy as np
 import pandas as pd
 import torch
 import torch.nn as nn
-from math import erf, sqrt
-from sklearn.ensemble import HistGradientBoostingRegressor
-from sklearn.metrics import average_precision_score, brier_score_loss, matthews_corrcoef, precision_score, recall_score
+from sklearn.metrics import average_precision_score, matthews_corrcoef, precision_score, recall_score
 
-from app.ml.forecast import GAP, HOR, K_ON, OFF, THR, WIN, alarm_series, forecaster, make, tab
+from app import public_data
+from app.ml.forecast import HOR, THR, dataset, fit, forecaster, make, tab
 
-FOLDS, BOOT, SEEDS = 5, 400, (0, 1, 2)
+BOOT, SEEDS = 400, (0, 1, 2)
 
 
 class Net(nn.Module):
@@ -58,11 +58,6 @@ def fit_cnn_lstm(Xtr, ytr, Xte):
     return np.mean(outs, 0)
 
 
-def gbm(Xtr, ytr, ttr, Xte, tte):
-    m = HistGradientBoostingRegressor(max_iter=200, learning_rate=0.05, random_state=0).fit(tab(Xtr, ttr), ytr)
-    return m.predict(tab(Xte, tte)), m
-
-
 def metrics(y, p):
     lab, pred = y < THR, p < THR
     ok = lab.any() and (~lab).any()
@@ -71,185 +66,70 @@ def metrics(y, p):
                 MCC=matthews_corrcoef(lab, pred) if ok else np.nan)
 
 
-def ci(y, p, days, keys=("MAE", "PRAUC", "rec", "MCC")):
-    """7 günlük blok bootstrap, %95 aralık."""
+def _boot(weeks, fn, keys):
+    """Hafta blokları yeniden örneklenir; fn(satırlar) -> ölçüler. %95 aralık."""
     rng = np.random.default_rng(0)
-    d = np.asarray(days)
-    wk = d // 7
-    groups = [np.where(wk == w)[0] for w in np.unique(wk)]
-    res = {k: [] for k in keys}
-    for _ in range(BOOT):
-        ix = np.concatenate([groups[i] for i in rng.integers(0, len(groups), len(groups))])
-        m = metrics(y[ix], p[ix])
-        for k in keys:
-            res[k].append(m[k])
-    return {k: (np.nanpercentile(v, 2.5), np.nanpercentile(v, 97.5)) for k, v in res.items()}
+    groups = [np.where(weeks == w)[0] for w in np.unique(weeks)]
+    draws = [fn(np.concatenate([groups[i] for i in rng.integers(0, len(groups), len(groups))])) for _ in range(BOOT)]
+    return {k: [round(float(np.nanpercentile([d[k] for d in draws], q)), 3) for q in (2.5, 97.5)] for k in keys}
 
 
-def paired_diff(y, pa, pb, days, keys=("MAE", "PRAUC", "MCC")):
-    """İki modelin farkı (a - b), aynı haftalar üzerinde eşli blok bootstrap. Aralık 0'ı içermiyorsa fark anlamlıdır
+def ci(y, p, weeks, keys=("MAE", "PRAUC", "rec", "MCC")):
+    return _boot(weeks, lambda ix: metrics(y[ix], p[ix]), keys)
+
+
+def paired_diff(y, pa, pb, weeks, keys=("MAE", "PRAUC", "MCC")):
+    """İki modelin farkı (a - b), aynı haftalar üzerinde eşli. Aralık 0'ı içermiyorsa fark anlamlıdır
     (ayrı ayrı aralıkların örtüşmesi bunu göstermez)."""
-    rng = np.random.default_rng(0)
-    wk = np.asarray(days) // 7
-    groups = [np.where(wk == w)[0] for w in np.unique(wk)]
-    res = {k: [] for k in keys}
-    for _ in range(BOOT):
-        ix = np.concatenate([groups[i] for i in rng.integers(0, len(groups), len(groups))])
-        a, b = metrics(y[ix], pa[ix]), metrics(y[ix], pb[ix])
-        for k in keys:
-            res[k].append(a[k] - b[k])
-    a, b = metrics(y, pa), metrics(y, pb)
-    return {k: {"diff": round(float(a[k] - b[k]), 3), "ci": [round(float(np.nanpercentile(v, q)), 3) for q in (2.5, 97.5)]} for k, v in res.items()}
+    d = lambda ix: {k: metrics(y[ix], pa[ix])[k] - metrics(y[ix], pb[ix])[k] for k in keys}
+    full, c = d(np.arange(len(y))), _boot(weeks, d, keys)
+    return {k: {"diff": round(float(full[k]), 3), "ci": c[k]} for k in keys}
 
 
-def runs(flag, times):
-    """Saat bitişikliği korunarak ardışık True bloklarının (başlangıç, bitiş) indeksleri."""
-    out, s = [], None
-    for i in range(len(flag)):
-        contiguous = i > 0 and (times[i] - times[i - 1]) == pd.Timedelta(hours=1)
-        if flag[i] and (s is None or not contiguous):
-            if s is not None:
-                out.append((s, i - 1))
-            s = i
-        elif not flag[i] and s is not None:
-            out.append((s, i - 1))
-            s = None
-        elif flag[i] and s is not None and not contiguous:
-            pass
-    if s is not None:
-        out.append((s, len(flag) - 1))
-    return out
-
-
-def alarm_eval(y, p, times, hysteresis):
-    lab = y < THR
-    al = alarm_series(p, times) if hysteresis else (p < THR)
-    true_eps, al_eps = runs(lab, times), runs(al, times)
-    det = sum(any(al[s:e + 1]) for s, e in true_eps)
-    false_eps = sum(not any(lab[s:e + 1]) for s, e in al_eps)
-    weeks = (times[-1] - times[0]).days / 7
-    return dict(episodes=len(true_eps), episode_recall=det / max(len(true_eps), 1), false_alarms_per_week=false_eps / weeks, alarm_blocks=len(al_eps))
-
-
-LOOKBACK = 12  # olay başlangıcından en çok bu kadar saat önce açılan alarm o olaya sayılır
-
-
-def lead_times(cur, al, times):
-    """Ölçülen VPD'nin THR altına indiği her gerçek olay için alarm, başlangıçtan kaç saat ÖNCE açıldı (eksi: sonra).
-    Alarm olay süresince açık olmalı; erkenlik, o alarm bloğunun kesintisiz başlangıcına kadar sayılır
-    (saat boşluğunu, önceki olayın bitişini ve LOOKBACK'i geçmeden). Olay içinde hiç alarm yoksa kaçırılmıştır."""
-    out, missed, prev_end = [], 0, -1
-    hour = pd.Timedelta(hours=1)
-    for s, e in runs(cur < THR, times):
-        on = [i for i in range(s, e + 1) if al[i]]
-        if not on:
-            missed += 1
-        else:
-            a = on[0]
-            while a - 1 > prev_end and s - (a - 1) <= LOOKBACK and al[a - 1] and times[a] - times[a - 1] == hour:
-                a -= 1
-            if a - 1 == prev_end and al[a - 1] and times[a] - times[a - 1] == hour:
-                a = max(a, s)  # önceki olaydan kesintisiz süren alarm: uyarı var ama bu olay için erken sayılmaz
-            out.append(s - a)
-        prev_end = e
-    return np.array(out), missed
-
-
-def lead_summary(cur, al, times):
-    L, missed = lead_times(cur, al, times)
-    n = len(L) + missed
-    return dict(events=n, caught=round(len(L) / max(n, 1), 3), median_lead_h=float(np.median(L)) if len(L) else None,
-                iqr_h=[float(v) for v in np.percentile(L, [25, 75])] if len(L) else None, early_ge1h=round(float((L >= 1).sum() / max(n, 1)), 3))
-
-
-def ece(prob_true, prob_pred, bins=10):
-    edges = np.linspace(0, 1, bins + 1)
-    e, n = 0.0, len(prob_pred)
-    for a, b in zip(edges[:-1], edges[1:]):
-        m = (prob_pred >= a) & (prob_pred < b if b < 1 else prob_pred <= b)
-        if m.any():
-            e += m.sum() / n * abs(prob_true[m].mean() - prob_pred[m].mean())
-    return e
+def _round(m):
+    return {k: round(float(v), 3) for k, v in m.items()}
 
 
 def main():
-    df = forecaster.load()
-    X, y, idx, _ = make(df)
-    times = df.index[idx]
-    print(f"Saatlik satır: {len(df)} | örnek: {len(y)} | {times[0]:%Y-%m-%d} → {times[-1]:%Y-%m-%d} | risk oranı: {(y < THR).mean():.1%}")
+    data = {e: list(dataset(e).values()) for e in (1, 2)}
+    Y, W, P, folds = [], [], {k: [] for k in ("persistence", "saatlik klimatoloji", "GBM", "CNN-LSTM")}, []
+    for test, train in ((1, 2), (2, 1)):
+        tr = [(X, y, t) for X, y, t, _ in data[train]]
+        Xtr, ytr = np.vstack([a[0] for a in tr]), np.concatenate([a[1] for a in tr])
+        hod = pd.Series(ytr).groupby(np.concatenate([a[2].hour.values for a in tr])).mean()
+        m = fit(tr)
+        X, y = np.vstack([a[0] for a in data[test]]), np.concatenate([a[1] for a in data[test]])
+        p = {"persistence": X[:, -1, 2], "saatlik klimatoloji": hod.reindex(np.concatenate([a[2].hour.values for a in data[test]])).values,
+             "GBM": np.concatenate([m.predict(tab(a[0], a[2])) for a in data[test]]), "CNN-LSTM": fit_cnn_lstm(Xtr, ytr, X)}
+        for k in P:
+            P[k].append(p[k])
+        Y.append(y)
+        W.append(np.concatenate([a[2].isocalendar().week.values.astype(int) for a in data[test]]) + 100 * test)
+        folds.append({"train_exp": train, "test_exp": test, "samples": len(y), "risk_rate": round(float((y < THR).mean()), 3),
+                      "GBM": _round(metrics(y, p["GBM"])), "persistence": _round(metrics(y, p["persistence"]))})
+        print(folds[-1])
+    y, wk = np.concatenate(Y), np.concatenate(W)
+    P = {k: np.concatenate(v) for k, v in P.items()}
+    rows = [{"model": k, **_round(metrics(y, p)), "ci": ci(y, p, wk)} for k, p in P.items()]
+    diff = paired_diff(y, P["CNN-LSTM"], P["GBM"], wk)
+    for r in rows:
+        print(r)
+    print("CNN-LSTM - GBM (eşli):", diff, "\nGBM - persistence:", paired_diff(y, P["GBM"], P["persistence"], wk))
 
-    n = len(y)
-    first = int(n * 0.35)
-    edges = np.linspace(first, n, FOLDS + 1).astype(int)
-    names = ["persistence", "saatlik klimatoloji", "GBM", "CNN-LSTM"]
-    P = {k: np.full(n, np.nan) for k in names}
-    sig = np.full(n, np.nan)
-    for k in range(FOLDS):
-        te = np.arange(edges[k], edges[k + 1])
-        tr = np.arange(0, edges[k] - GAP)
-        hod = pd.Series(y[tr]).groupby(times[tr].hour.values).mean()
-        P["persistence"][te] = X[te, -1, 2]
-        P["saatlik klimatoloji"][te] = hod.reindex(times[te].hour.values).values
-        P["GBM"][te], _ = gbm(X[tr], y[tr], times[tr], X[te], times[te])
-        P["CNN-LSTM"][te] = fit_cnn_lstm(X[tr], y[tr], X[te])
-        # sigma yalnızca eğitim kısmından: son %15'i doğrulama
-        cut = int(len(tr) * 0.85)
-        _, mm = gbm(X[tr[:cut - GAP]], y[tr[:cut - GAP]], times[tr[:cut - GAP]], X[te], times[te])
-        va = tr[cut:]
-        sig[te] = np.std(y[va] - mm.predict(tab(X[va], times[va])))
-        print(f"blok {k + 1}/{FOLDS}: test {times[te[0]]:%Y-%m-%d} → {times[te[-1]]:%Y-%m-%d}, eğitim n={len(tr)}")
+    v = public_data.hourly().set_index("t").sort_index()
+    v = pd.DataFrame({"temp": (v["temp_avg_f"] - 32) * 5 / 9, "vpd": v["vpd_avg_kpa"]}).resample("h").mean().interpolate(limit=3)
+    v["hum"] = [public_data.rh_from(a, b) for a, b in zip(v["temp"], v["vpd"])]
+    X, yv, i = make(v)
+    pv = forecaster.bundle["model"].predict(tab(X, v.index[i].tz_convert(public_data.TZ)))
+    ext = {"name": "Verdify (Colorado, orkide ağırlıklı)", "samples": len(yv), "from": f"{v.index[i][0]:%Y-%m-%d}", "to": f"{v.index[i][-1]:%Y-%m-%d}",
+           "risk_rate": round(float((yv < THR).mean()), 3), "GBM": _round(metrics(yv, pv)), "persistence": _round(metrics(yv, X[:, -1, 2]))}
+    print("başka sera:", ext)
 
-    te_all = np.arange(edges[0], n)
-    yt, tt = y[te_all], times[te_all]
-    days = ((tt - tt[0]).total_seconds() // 86400).astype(int).values
-    print(f"\nDeğerlendirilen {len(te_all)} örnek | test risk oranı: {(yt < THR).mean():.1%}\n")
-    print(f"{'model':22s} {'MAE':>18s} {'PR-AUC':>18s} {'recall':>18s} {'MCC':>18s}  prec")
-    rows = []
-    for nme in names:
-        p = P[nme][te_all]
-        m, c = metrics(yt, p), ci(yt, p, days)
-        f = lambda k: f"{m[k]:.3f} [{c[k][0]:.3f},{c[k][1]:.3f}]"
-        print(f"{nme:22s} {f('MAE'):>18s} {f('PRAUC'):>18s} {f('rec'):>18s} {f('MCC'):>18s}  {m['prec']:.3f}")
-        rows.append({"model": nme, **{k: round(float(m[k]), 3) for k in ("MAE", "PRAUC", "prec", "rec", "MCC")},
-                     "ci": {k: [round(float(c[k][0]), 3), round(float(c[k][1]), 3)] for k in c}})
-    diff = paired_diff(yt, P["CNN-LSTM"][te_all], P["GBM"][te_all], days)
-    print("CNN-LSTM - GBM (eşli bootstrap):", diff)
-    out = {"rows": rows, "cnn_minus_gbm": diff, "samples": int(len(te_all)), "risk_rate": round(float((yt < THR).mean()), 3),
-           "from": f"{tt[0]:%Y-%m-%d}", "to": f"{tt[-1]:%Y-%m-%d}", "blocks": FOLDS, "threshold": THR, "horizon_h": HOR}
-
-    print("\n== Blok bazında (GBM) MAE / PR-AUC ==")
-    for k in range(FOLDS):
-        s = slice(edges[k] - edges[0], edges[k + 1] - edges[0])
-        m = metrics(yt[s], P["GBM"][te_all][s])
-        print(f"  blok {k + 1} ({tt[s][0]:%b}–{tt[s][-1]:%b}): MAE={m['MAE']:.3f} PR-AUC={m['PRAUC']:.3f} rec={m['rec']:.3f}")
-
-    print("\n== Kalibrasyon (GBM, olasılık = Φ((0.8-tahmin)/σ)) ==")
-    pr = np.array([0.5 * (1 + erf((THR - a) / (s * sqrt(2)))) for a, s in zip(P["GBM"][te_all], sig[te_all])])
-    print(f"  Brier={brier_score_loss(yt < THR, pr):.3f} (referans, hep prevalans: {brier_score_loss(yt < THR, np.full(len(yt), (yt < THR).mean())):.3f}) | ECE={ece((yt < THR).astype(float), pr):.3f}")
-
-    print("\n== Olay bazlı alarm (GBM), gerçek risk bloğu = ardışık saatler ==")
-    for h, label in ((False, "ham kural"), (True, f"{K_ON} ardışık saat + histerezis")):
-        r = alarm_eval(yt, P["GBM"][te_all], tt, h)
-        print(f"  {label:32s} olay={r['episodes']} yakalama={r['episode_recall']:.2f} yanlış alarm/hafta={r['false_alarms_per_week']:.2f} alarm bloğu={r['alarm_blocks']}")
-
-    print(f"\n== Erken uyarı süresi: ölçülen VPD < {THR} olaylarına göre (en çok {LOOKBACK} sa geriye) ==")
-    cur = X[te_all, -1, 2]  # t anında ölçülen VPD
-    out["lead_time"] = {}
-    for nme, al in (("GBM + histerezis", alarm_series(P["GBM"][te_all], tt)), ("GBM ham kural", P["GBM"][te_all] < THR),
-                    ("persistence (anlık eşik)", cur < THR)):
-        out["lead_time"][nme] = r = lead_summary(cur, al, tt)
-        print(f"  {nme:26s} {r}")
+    out = {"rows": rows, "cnn_minus_gbm": diff, "samples": len(y), "risk_rate": round(float((y < THR).mean()), 3), "folds": folds,
+           "compartments": sum(len(d) for d in data.values()), "weeks": len(np.unique(wk)), "threshold": THR, "horizon_h": HOR, "external": ext}
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app", "ml", "eval_results.json")
-    with open(path + ".tmp", "w", encoding="utf-8") as fh:
+    with open(path, "w", encoding="utf-8") as fh:
         json.dump(out, fh, ensure_ascii=False, indent=1)
-    os.replace(path + ".tmp", path)  # API yarım dosya okumasın
-
-    # Şişme gösterimi: aynı model, rastgele bölme
-    rng = np.random.default_rng(0).permutation(n)
-    c = int(n * 0.8)
-    p, _ = gbm(X[rng[:c]], y[rng[:c]], times[rng[:c]], X[rng[c:]], times[rng[c:]])
-    m = metrics(y[rng[c:]], p)
-    print(f"\nRastgele bölme (hatalı yöntem, yalnız kıyas için): MAE={m['MAE']:.3f} PR-AUC={m['PRAUC']:.3f} recall={m['rec']:.3f}")
 
 
 if __name__ == "__main__":

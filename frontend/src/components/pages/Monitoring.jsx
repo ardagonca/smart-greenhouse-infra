@@ -1,8 +1,7 @@
-import { API } from '../../api';
+import { API, recordedText, VPD_ALARM } from '../../api';
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import MonitoringCharts from '../monitoring/MonitoringCharts';
-import LiveCameras from '../monitoring/LiveCameras';
 import LeafCheck from '../monitoring/LeafCheck';
 import { Spark } from '../monitoring/MonitoringViz';
 import { NumberTicker } from '@/components/ui/number-ticker';
@@ -48,8 +47,10 @@ function ActPill({ status }) {
 const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v.toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d }) : '--');
 const hhmm = (d) => d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
 const shortName = (name = '') => name.replace(/\s*\([^)]*\)/g, '').trim();
+// Marul gecelerinde VPD'nin 0,8 altına inmesi olağandır; uyarı yalnız alarm bölgesinde ve kuru havada verilir
+const vpdState = (v) => (v == null ? null : v < VPD_ALARM || v > 1.2 ? 'warn' : 'ok');
 const VIEWS = [['live', 'Anlık izleme'], ['history', 'Geçmiş veriler'], ['leaf', 'Yaprak kontrolü']];
-const VIEW_SUB = { live: 'İklim, ekipman, kamera', history: 'Grafikler ve dağılımlar', leaf: 'Fotoğraftan hastalık analizi' };
+const VIEW_SUB = { live: 'İklim ve ekipman', history: 'Grafikler ve dağılımlar', leaf: 'Fotoğraftan hastalık analizi' };
 const ico = (d) => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
 const VIEW_ICON = {
   live: ico(<><path d="M3 12h4l3-8 4 16 3-8h4" /></>),
@@ -173,31 +174,28 @@ export default function Monitoring({ active = true }) {
   const zones = scadaData?.zones || [];
   const allLogs = scadaData?.logs || [];
 
-  const center = zones.find(z => z.id === 'center');
-  const liveTemp = center?.temperature_c ?? null;
-  const target = facility.temp_target_c ?? null;
+  const temp = facility.temperature_c ?? null;
+  const hum = facility.humidity_pct ?? null;
   const dewC = facility.dew_point_c ?? null;
-  const tempDelta = liveTemp != null && target != null ? liveTemp - target : null;
-  const dewMargin = liveTemp != null && dewC != null ? liveTemp - dewC : null; // büyük sayı ve marj aynı anlık kaynaktan
-  const updatedText = down ? (lastOk ? `Bağlantı yok · son güncelleme ${hhmm(lastOk)}` : 'Bağlantı yok · veri alınamadı') : lastOk ? `Canlı · son güncelleme ${hhmm(lastOk)}` : 'Veri bekleniyor';
+  const dewMargin = temp != null && dewC != null ? temp - dewC : null; // büyük sayı ve marj aynı anlık kaynaktan
+  const updatedText = down ? (lastOk ? `Bağlantı yok · son güncelleme ${hhmm(lastOk)}` : 'Bağlantı yok · veri alınamadı') : lastOk ? `Kayıt · ${recordedText(scadaData?.recorded)}` : 'Veri bekleniyor';
 
   const isOn = (s) => s === 'RUNNING' || s === 'ACTIVE' || s === 'OPEN';
   const runningCount = actuators.filter(a => isOn(a.status)).length;
 
   // Anlık durum düzeyleri
   const vpd = facility.vpd_kpa;
-  const vpdLevel = vpd == null ? null : vpd >= 0.8 && vpd <= 1.2 ? 'ok' : 'warn';
-  const tempLevel = tempDelta == null ? null : Math.abs(tempDelta) < 1 ? 'ok' : 'warn';
+  const vpdLevel = vpdState(vpd);
   const dewLevel = dewMargin == null ? null : dewMargin < 2 ? 'bad' : dewMargin < 4 ? 'warn' : 'ok';
-  const known = [vpdLevel, tempLevel, dewLevel].filter(Boolean);
+  const known = [vpdLevel, dewLevel].filter(Boolean);
   const nBad = known.filter(l => l === 'bad').length;
   const nWarn = known.filter(l => l === 'warn').length;
-  const missing = 3 - known.length; // hedefi/ölçümü olmayan göstergeler hüküm dışı kalır
-  const tail = missing ? ` ${missing} gösterge için veri veya hedef yok.` : '';
+  const missing = 2 - known.length; // ölçümü olmayan göstergeler hüküm dışı kalır
+  const tail = missing ? ` ${missing} gösterge için veri yok.` : '';
   const verdict = !known.length ? ['', 'Veri bekleniyor', 'Anlık ölçümler henüz alınamadı.']
     : nBad ? ['bad', 'Kontrol önerilir', 'Kondensasyon riski yüksek olabilir, değerleri kontrol edin.' + tail]
-    : nWarn ? ['warn', `${nWarn} değer hedefin dışında`, (known.length - nWarn ? 'Diğer ölçümler hedef aralığında.' : 'Ölçülen değerlerin hepsi hedef dışında.') + tail]
-    : ['ok', missing ? 'Ölçülen değerler hedefte' : 'Sera hedef aralığında', (missing ? 'Hüküm yalnızca mevcut ölçümlere dayanıyor.' : 'VPD, sıcaklık ve çiy noktası marjı normal.') + tail];
+    : nWarn ? ['warn', `${nWarn} değer normalin dışında`, (known.length - nWarn ? 'Diğer ölçüm normal aralıkta.' : 'VPD ve çiy noktası marjı normalin dışında.') + tail]
+    : ['ok', missing ? 'Ölçülen değer normal' : 'Koşullar normal', (missing ? 'Hüküm yalnızca mevcut ölçümlere dayanıyor.' : 'VPD ve çiy noktası marjı normal.') + tail];
   const level = down ? 'offline' : verdict[0];
   const reduce = useReducedMotion();
   const sparkOn = active && view === 'live';
@@ -209,7 +207,7 @@ export default function Monitoring({ active = true }) {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="text-[1.75rem] leading-tight font-semibold tracking-[-.045em]">Sera İzleme</h2>
-          <p className="m-0 mt-1.5 text-[.875rem] text-[#64748b]">İklim, ekipman ve sera görüntüleri tek yerde.</p>
+          <p className="m-0 mt-1.5 text-[.875rem] text-[#64748b]">Marul serası kaydı: iklim ve ekipman tek yerde.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <span role="status" className={`inline-flex min-h-9 items-center gap-2 rounded-full bg-white px-3.5 shadow-[0_2px_10px_#0f172a0d] text-[.8125rem] tabular-nums backdrop-blur-md ${down ? 'text-[#b42318]' : 'text-[#50635a]'}`}>
@@ -261,24 +259,23 @@ export default function Monitoring({ active = true }) {
                 </div>
               </div>
               <div className="relative mt-auto">
-                <span className="text-[.875rem] font-medium text-[#c3c9d1]">Sıcaklık · merkez bölge</span>
+                <span className="text-[.875rem] font-medium text-[#c3c9d1]">Sıcaklık · Bölme 1</span>
                 <div className="mt-1 flex items-baseline gap-2">
-                  <b className="text-[clamp(3rem,5vw,4.5rem)] leading-none font-semibold tracking-[-.06em] tabular-nums text-white"><Num v={liveTemp} d={1} /></b>
+                  <b className="text-[clamp(3rem,5vw,4.5rem)] leading-none font-semibold tracking-[-.06em] tabular-nums text-white"><Num v={temp} d={1} /></b>
                   <span className="text-[1.1rem] text-[#c3c9d1]">°C</span>
                 </div>
-                <div className="mt-2"><State level={tempLevel}>{tempDelta == null ? 'Hedef veya ölçüm yok' : `Verdify hedefi ${num(target, 1)} °C · ${tempDelta > 0 ? '+' : ''}${num(tempDelta, 1)} °C`}</State></div>
               </div>
-              <div className="mn-hero-spark relative"><Spark active={sparkOn} data={kpi} k="temp" color="#6ee7b7" k2="target" color2="#94a3b8" gid="kpiTemp" /></div>
+              <div className="mn-hero-spark relative"><Spark active={sparkOn} data={kpi} k="temp" color="#6ee7b7" gid="kpiTemp" /></div>
             </div>
           </BlurFade>
 
-          <Metric title="VPD" hint={<span className="mn-info" title="Buhar basıncı açığı: havanın bitkiden nem alma kapasitesi. 0,8–1,2 kPa marul için referans aralık; veri orkide serasından.">Referans 0,8–1,2 (marul)</span>} value={vpd} d={2} unit="kPa" delay={0.06}>
-            <State level={vpdLevel}>{vpd == null ? 'Veri yok' : vpd < 0.8 ? 'Düşük, ortam nemli' : vpd <= 1.2 ? 'Hedef bandında' : 'Yüksek, ortam kuru'}</State>
+          <Metric title="VPD" hint={<span className="mn-info" title="Buhar basıncı açığı: havanın bitkiden nem alma kapasitesi. 0,8–1,2 kPa marul için referans aralık.">Referans 0,8–1,2 (marul)</span>} value={vpd} d={2} unit="kPa" delay={0.06}>
+            <State level={vpdLevel}>{vpd == null ? 'Veri yok' : vpd < VPD_ALARM ? 'Çok nemli, küf riski' : vpd < 0.8 ? 'Referansın altında, nemli' : vpd <= 1.2 ? 'Referans aralıkta' : 'Yüksek, ortam kuru'}</State>
             <Spark active={sparkOn} data={kpi} k="vpd" color="#0369a1" gid="kpiVpd" />
           </Metric>
-          <Metric title="Nem" value={center?.humidity_pct ?? null} d={0} unit="%" delay={0.1}>
-            <span className="mn-note">Merkez bölge, bağıl nem</span>
-            {typeof center?.humidity_pct === 'number' && <div className="mn-bar" title={`%${num(center.humidity_pct, 0)} / %100`}><motion.i initial={{ width: 0 }} animate={{ width: `${Math.min(100, center.humidity_pct)}%` }} transition={{ duration: reduce ? 0 : 0.8, ease: 'easeOut' }} /></div>}
+          <Metric title="Nem" value={hum} d={0} unit="%" delay={0.1}>
+            <span className="mn-note">Bölme 1, bağıl nem</span>
+            {hum != null && <div className="mn-bar" title={`%${num(hum, 0)} / %100`}><motion.i initial={{ width: 0 }} animate={{ width: `${Math.min(100, hum)}%` }} transition={{ duration: reduce ? 0 : 0.8, ease: 'easeOut' }} /></div>}
           </Metric>
           <Metric title="Çiy noktası" value={dewC} d={1} unit="°C" delay={0.14}>
             <State level={dewLevel}>{dewMargin == null ? 'Veri yok' : `Yoğuşma riski ${dewMargin < 2 ? 'yüksek' : dewMargin < 4 ? 'orta' : 'düşük'}`}</State>
@@ -289,25 +286,19 @@ export default function Monitoring({ active = true }) {
             <Spark active={sparkOn} data={kpi} k="solar" color="#b45309" gid="kpiSolar" />
           </Metric>
 
-          <BlurFade delay={0.22} className="mn-cam-col relative rounded-[24px]">
-            <LiveCameras active={sparkOn} />
-            {fx && <BorderBeam size={110} duration={12} colorFrom="#6ee7b7" colorTo="#7dd3fc" />}
-          </BlurFade>
-
           <BlurFade delay={0.26} className="mn-col">
             <section className="mn-panel h-full" aria-labelledby="mn-zone-h">
-              <Head id="mn-zone-h" title="Bölgesel iklim" sub="Durum her bölgenin Verdify hedefine göre (orkide serası); marul referansı 0,8–1,2 kPa." meta={`${zones.length} bölge`} />
-              {!zones.length ? <p className="mn-empty m-0">Bölge verisi bekleniyor.</p> : (
+              <Head id="mn-zone-h" title="Bölmeler" sub="Aynı deneyde farklı ekiplerin yönettiği dört marul bölmesi." meta={`${zones.length} bölme`} />
+              {!zones.length ? <p className="mn-empty m-0">Bölme verisi bekleniyor.</p> : (
                 <ul className="mn-zones">
                   {zones.map(zone => {
                     const v = zone.vpd_kpa;
-                    const diff = v != null && zone.vpd_target != null ? v - zone.vpd_target : null;
-                    const zl = diff == null ? null : Math.abs(diff) < 0.2 ? 'ok' : 'warn';
+                    const zl = vpdState(v);
                     return (
                       <li key={zone.id} className={`mn-zone ${zl || ''}`}>
                         <div className="flex items-center justify-between gap-2">
                           <strong title={zone.name} className="truncate text-[.875rem] font-semibold">{shortName(zone.name)}</strong>
-                          <State level={zl}>{zl == null ? (v == null ? 'Veri yok' : 'Hedef yok') : zl === 'ok' ? 'Hedefte' : 'Sapma var'}</State>
+                          <State level={zl}>{zl == null ? 'Veri yok' : zl === 'ok' ? 'Normal' : v < VPD_ALARM ? 'Çok nemli' : 'Kuru'}</State>
                         </div>
                         <dl className="mn-zone-vals">
                           <div><dt>Sıcaklık</dt><dd>{num(zone.temperature_c, 1)}<span> °C</span></dd></div>
@@ -357,7 +348,7 @@ export default function Monitoring({ active = true }) {
                 {logs.map((log, idx) => (
                   <li key={idx}>
                     <time>{(t => `${t.slice(8, 10)}.${t.slice(5, 7)} · ${t.slice(11, 16)}`)(String(log.time))}</time>
-                    <span className="m">{String(log.message).replace(/^([a-z0-9_]+)(?=:)/i, (id) => shortName(actuators.find(a => a.id === id || (id === 'drip_wall' && a.id === 'irrigation_wall'))?.name || id))}</span>
+                    <span className="m">{log.message}</span>
                   </li>
                 ))}
               </ol>
@@ -392,7 +383,7 @@ export default function Monitoring({ active = true }) {
             <dl className="mn-dl">
               <dt>Mevcut durum</dt><dd><ActPill status={activeModalActuator.status} /></dd>
               <dt>Son 24 saat çalışma</dt><dd>{activeModalActuator.runtime_min ?? '--'} dk</dd>
-              <dt>Veri kaynağı</dt><dd>Verdify Grafana (HTTP)</dd>
+              <dt>Veri kaynağı</dt><dd>Marul serası kaydı (Wageningen, 2022)</dd>
             </dl>
           </motion.div>
         </motion.div>
