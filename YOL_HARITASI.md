@@ -49,8 +49,8 @@ Mevcut ölçülmüş zayıflıklar: kışın alarmların yalnız %16'sı doğru,
 - Veritabanı erişilemezken bridge ölçümleri yerel dosyada biriktirir, bağlantı gelince sırayla gönderir. API, kayıt veritabanına yazılamazsa 503 döner (eskiden hatayı yutup "başarılı" diyordu); bozuk ölçüme 422 döner ve bridge onu kuyruğa almaz.
 - **Bitti sayılır:** veritabanı bağlantısı kesilip geri açıldığında arada eksik saat kalmadığı testle gösterilmiş.
 
-### 7. Bildirim (isteğe bağlı) — ⏸ bekliyor: Telegram bot anahtarı veya e-posta hesabı gerekiyor
-- Yüksek öncelikli alarmda Telegram veya e-posta mesajı.
+### 7. Bildirim (isteğe bağlı) — ✅ kod hazır (`app/notify.py`); Telegram bot anahtarı girilince açılır
+- Alarm açılınca ve önceliği yükselince Telegram mesajı (kurulum: README).
 
 ## Aşama 3: Görüntü modelinin güvenilirliği
 

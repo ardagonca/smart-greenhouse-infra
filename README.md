@@ -36,6 +36,7 @@ Verdify saatlik arşiv ─► publisher ─► MQTT ─► bridge ─► FastAPI
 5. **Mildiyö enfeksiyon koşulu** (`app/ml/infection.py`): BREMCAST'ten uyarlanan kural. Gün doğumundan sonra en az 3 saat yaprak ıslak kalmışsa, bu sürede ortalama sıcaklık ≤ 20 °C ve sonraki 4 saatte ≤ 22 °C ise koşul oluşmuş sayılır (Kushalappa 2001; Wu ve ark. 2002, *Phytopathology* 92:631). Yaprak ıslaklığı sensörü olmadığı için nemin ≥ %90 olduğu saat ıslak kabul edilir. VPD alarmı riskin yaklaştığını, bu kural ise enfeksiyon için gereken koşulun gerçekleştiğini söyler.
 6. **Eylem önerisi** (`app/advice.py`): Alarm açıkken son saatteki ekipman durumuna göre en çok iki öneri verilir (ısıtma kapalıysa 1 °C artırmanın VPD etkisi, mutlak nem sabit varsayımıyla fiziksel olarak hesaplanır; pencereler kapalıysa arala; enerji perdesi kapalıysa arala). Sistem hiçbir ekipmanı çalıştırmaz.
 7. **Alarm geçmişi:** Kayıt oynatılırken geçmiş, kaydın son 14 gününden hesaplanır ve veritabanına yazılmaz (gerçek alarm değildir); "Gördüm" onayı API yeniden başlayınca silinir. Canlı kaynak bağlandığında açılış, kapanış ve öncelik `alarm_events` tablosuna yazılır.
+8. **Bildirim** (`app/notify.py`, isteğe bağlı): Alarm açılınca ve önceliği yükselince Telegram'a bir kez mesaj gider (5 dakikada bir bakılır, gönderilemezse yeniden denenir). Kayıt oynatılırken mesajda "GEÇMİŞ KAYIT, gerçek alarm değil" yazar.
 
 ## Çalıştırma
 
@@ -44,6 +45,13 @@ cp .env.example .env            # Supabase bağlantı adresini girin
 docker compose up -d            # API http://localhost:8000
 cd frontend && npm install && npm run dev   # Electron penceresi açılır (Docker servislerini de başlatır)
 ```
+
+**Bildirim (isteğe bağlı):**
+
+1. Telegram'da `@BotFather`'a `/newbot` yazın, verdiği anahtarı `.env` dosyasında `TELEGRAM_BOT_TOKEN` olarak girin.
+2. Yeni bota herhangi bir mesaj yazın.
+3. `docker compose up -d fastapi`, ardından `docker exec greenhouse_api python -m app.notify` çalıştırın; gösterdiği sayıyı `TELEGRAM_CHAT_ID` olarak girin.
+4. Aynı iki komutu yeniden çalıştırın: telefona deneme mesajı gelir.
 
 Değerlendirme ve simülasyon (API konteyneri içinde):
 
