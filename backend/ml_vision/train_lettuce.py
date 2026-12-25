@@ -1,10 +1,12 @@
 """Marul yaprak hastalığı modeli: ConvNeXt-Tiny (ya da MobileNetV3) ince ayarı, fotoğraf grubu bazında 5 katlı çapraz doğrulama.
-    python lettuce_data.py --data <klasör>      (manifest.csv üretir)
+    python lettuce_data.py --data <klasör>      (manifest.csv ve auxiliary.csv üretir)
     python train_lettuce.py --data <klasör> --out ../app/ml
 
 Protokol (sonuç görülmeden sabitlendi):
 - Katlar fotoğraf grubuna göre (StratifiedGroupKFold): aynı fotoğrafın kopyası eğitim ve teste birlikte düşmez. Artırma yalnız eğitimde.
 - Hiperparametreler sabit, test katında ayar/erken durdurma YOK. Dağıtılan model aynı ayarla tüm eğitim verisiyle kurulur.
+- Diğer bitkilerin aynı tür hastalık fotoğrafları (auxiliary.csv) yalnız eğitime karışır: her hastalık sınıfının yarısı marul, yarısı onlar.
+  3 tekrar × 5 katlı ön deneyde marul fotoğraflarında makro-F1 0,65 -> 0,70 (kopyalar çıkınca; eşli farkın %95 aralığı 0,02–0,09).
 - Birincil ölçüt: makro-F1, her gruptan TEK temsilci fotoğrafla; %95 aralık grup bootstrap (2000).
 - Temel modeller: prototipteki renk eşik kuralı (yalnız sağlıklı/hastalıklı ayırır) ve renk oranlarıyla eğitilen sığ karar ağacı (5 sınıf).
 - Dış test: rathorhome (hidroponik, Raspberry Pi kamera) eğitime girmez; sağlıklıdaki yanlış pozitif oranı kabin hedefinin (<%10) vekilidir.
@@ -16,11 +18,13 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
+import onnx
 import pandas as pd
 import timm
 import torch
 import torch.nn as nn
 import torchvision.transforms as T
+from onnxconverter_common import float16
 from PIL import Image
 from sklearn.metrics import confusion_matrix, f1_score, precision_recall_fscore_support, roc_auc_score
 from sklearn.model_selection import StratifiedGroupKFold
@@ -59,7 +63,7 @@ def load(root, paths):
     return out
 
 
-def fit(X, y, g, seed, bb):
+def fit(X, y, g, seed, bb, XA, ya):
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
     name, LR = BACKBONES[bb]
@@ -67,7 +71,8 @@ def fit(X, y, g, seed, bb):
     # sınıf dengeli, sınıf içinde grup dengeli örnekleme: kalabalık telefon serisi baskın olmasın
     s = pd.DataFrame({"y": y, "g": g})
     w = 1 / (s.groupby(["y", "g"]).y.transform("size") * s.groupby("y").g.transform("nunique"))
-    w = (w / w.sum()).values
+    w = np.r_[np.where(y != 0, 0.5, 1) * w, 0.5 / np.bincount(ya)[ya]]  # hastalık sınıflarının yarısı diğer bitkiler
+    w, X, y = w / w.sum(), X + XA, np.r_[y, ya]
     steps = EPOCH_N // BS
     opt = torch.optim.AdamW(m.parameters(), LR, weight_decay=1e-3)
     sch = torch.optim.lr_scheduler.OneCycleLR(opt, LR, total_steps=EPOCHS * steps)
@@ -119,13 +124,15 @@ def main():
     tr, ext = man[man.source != "rathorhome"].reset_index(drop=True), man[man.source == "rathorhome"].reset_index(drop=True)
     X, y, g = load(a.data, tr.path), tr.label.map(CLASSES.index).values, tr.group.values
     XE = load(a.data, ext.path)
-    print(DEV, "eğitim", len(y), "fotoğraf,", len(set(g)), "grup | dış test", len(ext), flush=True)
+    aux = pd.read_csv(os.path.join(a.data, "auxiliary.csv"))
+    XA, ya = load(a.data, aux.path), aux.label.map(CLASSES.index).values
+    print(DEV, "eğitim", len(y), "fotoğraf,", len(set(g)), "grup | yardımcı", len(ya), "| dış test", len(ext), flush=True)
 
     P, tree = np.zeros((len(y), len(CLASSES))), np.zeros(len(y), int)
     CF = color_feats(X)
     for k, (i_tr, i_te) in enumerate(StratifiedGroupKFold(5, shuffle=True, random_state=0).split(CF, y, g)):
         assert not set(g[i_tr]) & set(g[i_te])
-        P[i_te] = proba(fit([X[i] for i in i_tr], y[i_tr], g[i_tr], k, a.backbone), [X[i] for i in i_te])
+        P[i_te] = proba(fit([X[i] for i in i_tr], y[i_tr], g[i_tr], k, a.backbone, XA, ya), [X[i] for i in i_te])
         tree[i_te] = DecisionTreeClassifier(max_depth=3, class_weight="balanced", random_state=0).fit(CF[i_tr], y[i_tr]).predict(CF[i_te])
         print(f"kat {k + 1}: makro-F1 {f1_score(y[i_te], P[i_te].argmax(1), average='macro'):.3f}", flush=True)
 
@@ -147,7 +154,7 @@ def main():
     pc, rc, f1, n = precision_recall_fscore_support(Y, pr, labels=range(len(CLASSES)), zero_division=0)
     res = {
         "crop": "Marul (Lactuca sativa)", "model": BACKBONES[a.backbone][0] + " (ince ayar)", "crop_ratio": CROP, "classes": CLASSES,
-        "n_groups": int(len(rep)), "n_images": int(len(y)),
+        "n_groups": int(len(rep)), "n_images": int(len(y)), "n_aux": int(len(ya)),
         "macro_f1": summ(Y, pr, mf), "macro_f1_color_tree": summ(Y, tree[rep], mf),
         "binary_macro_f1": summ(B, (pr != 0).astype(int), bf), "binary_macro_f1_color_rule": summ(B, rule, bf),
         "macro_f1_3class": summ(M3[Y], p3, lambda t, q: f1_score(t, q, average="macro", labels=[0, 1, 2], zero_division=0)),
@@ -156,10 +163,10 @@ def main():
         "confusion": confusion_matrix(Y, pr, labels=range(len(CLASSES))).tolist(),
         "healthy_false_positive_cv": round(float((pr[Y == 0] != 0).mean()), 3),
         "sources": ["ashishjstar/lettuce-diseases (Kaggle, Apache 2.0)", "santoshshaha/lettuce-plant-disease-dataset (Kaggle, CC0)",
-                    "PlantSeg v3 (Zenodo 14935094, CC BY 4.0)", "rathorhome/lettuce-disease (Kaggle, CC0; yalnız dış test)"],
+                    "PlantSeg v3 (Zenodo 14935094, CC BY 4.0; diğer bitkilerin hastalıkları yalnız eğitimde)", "rathorhome/lettuce-disease (Kaggle, CC0; yalnız dış test)"],
     }
 
-    m = fit(X, y, g, 0, a.backbone)
+    m = fit(X, y, g, 0, a.backbone, XA, ya)
     PE = proba(m, XE)
     er = ext.drop_duplicates("group").index.values
     lab = ext.label[er].values
@@ -187,8 +194,10 @@ def main():
     np.savez(os.path.join(a.data, f"oof_{a.backbone}.npz"), P=P[rep], Y=Y, src=np.array(list(tr.source[rep])), path=np.array(list(tr.path[rep])), PE=PE[er], ext=np.array(list(lab)))
     print(json.dumps(res, ensure_ascii=False, indent=1))
     m.cpu()
-    torch.onnx.export(m, torch.zeros(1, 3, 224, 224), os.path.join(a.out, "lettuce_model.onnx"), input_names=["x"], output_names=["logits"],
+    path = os.path.join(a.out, "lettuce_model.onnx")
+    torch.onnx.export(m, torch.zeros(1, 3, 224, 224), path, input_names=["x"], output_names=["logits"],
                       dynamic_axes={"x": {0: "n"}, "logits": {0: "n"}}, opset_version=17, dynamo=False)
+    onnx.save(float16.convert_float_to_float16(onnx.load(path), keep_io_types=True), path)  # 111 -> 56 MB: GitHub dosya sınırı 100 MB
     with open(os.path.join(a.out, "lettuce_eval.json"), "w", encoding="utf-8") as f:
         json.dump(res, f, ensure_ascii=False, indent=1)
 
