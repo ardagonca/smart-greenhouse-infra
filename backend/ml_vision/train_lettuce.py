@@ -26,7 +26,7 @@ from sklearn.metrics import confusion_matrix, f1_score, precision_recall_fscore_
 from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.tree import DecisionTreeClassifier
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))  # sona: backend/lettuce_data.py buradaki aynı adlı dosyayı gölgelemesin
 from app.ml.lesion import lesion_mask, lesion_ratio  # noqa: E402
 from app.vision import color_rule  # noqa: E402
 from lettuce_data import CLASSES  # noqa: E402
