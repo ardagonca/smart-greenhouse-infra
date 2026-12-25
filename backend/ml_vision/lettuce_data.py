@@ -8,11 +8,15 @@ Kaynaklar (zip'ler x_<ad> klasörlerine açılmış olmalı):
 - rathorhome/lettuce-disease (Kaggle, CC0): hidroponik, Raspberry Pi kamera; EĞİTİME GİRMEZ, dış test (kabin koşuluna en yakın kaynak)
 
 Kopya eşleme: 8 yön (çevirme/döndürme) algısal özet VEYA ImageNet gömmesi çok yakın -> aynı grup. Bölme bu gruplarla yapılır.
+
+Yardımcı fotoğraflar (auxiliary.csv): PlantSeg'deki diğer bitkilerin aynı tür hastalıkları (plantseg.zip'ten açılır). Yalnız eğitime karışır, ölçüme girmez;
+bir marul fotoğrafının kopyası olan atılır (yoksa test fotoğrafı eğitime sızar).
 """
 import argparse
 import glob
 import os
 import re
+import zipfile
 
 import numpy as np
 import pandas as pd
@@ -23,6 +27,8 @@ from torchvision.models import EfficientNet_B0_Weights, efficientnet_b0
 CLASSES = ["healthy", "downy_mildew", "other_fungal", "bacterial", "viral"]
 ASHISH = {"Bacterial": "bacterial", "Downy_mildew_on_lettuce": "downy_mildew", "Powdery_mildew_on_lettuce": "other_fungal",
           "Septoria_blight_on_lettuce": "other_fungal", "Viral": "viral"}  # "Wilt" (6 dosya, etkeni belirsiz) ve yabani ot sınıfı alınmaz
+AUX = {"downy": "downy_mildew", "powdery|septoria": "other_fungal", "bacterial (?:leaf )?spot|angular leaf spot|bacterial blight": "bacterial",
+       "mosaic|virus": "viral"}
 HASH_BITS, COS = 8, 0.85
 PHONE_STEP = 4  # telefon serisinde ardışık kareler neredeyse aynı: her 4.sü alınır
 
@@ -51,6 +57,27 @@ def collect(root):
     return pd.DataFrame(rows).drop_duplicates("path").reset_index(drop=True)
 
 
+def collect_aux(root):
+    """Marul dışı bitkilerin PlantSeg fotoğrafları; tahıllar ve sarımsak alınmaz (yaprakları şerit biçiminde)."""
+    md = pd.read_csv(glob.glob(f"{root}/x_plantseg/*/Metadatav2.csv")[0])
+    md = md[~md.Plant.str.lower().str.contains("lettuce|wheat|corn|rice|maize|barley|garlic")]
+    dis = md.Disease.str.lower()
+    md["label"] = None
+    for pat, label in AUX.items():
+        md.loc[dis.str.contains(pat), "label"] = label
+    os.makedirs(f"{root}/x_plantseg_aux", exist_ok=True)
+    rows = []
+    with zipfile.ZipFile(f"{root}/plantseg.zip") as z:
+        names = {n.split("/")[-1]: n for n in z.namelist() if "/images/" in n}
+        for i, r in md[md.label.notna() & md.Name.isin(names)].iterrows():
+            f = f"x_plantseg_aux/{i}{os.path.splitext(r.Name)[1]}"
+            if not os.path.exists(f"{root}/{f}"):
+                with open(f"{root}/{f}", "wb") as o:
+                    o.write(z.read(names[r.Name]))
+            rows.append({"path": f, "label": r.label})
+    return pd.DataFrame(rows)
+
+
 def dct_hash(im):
     a = np.asarray(im.convert("L").resize((32, 32), Image.LANCZOS), float)
     k = np.arange(32)
@@ -59,8 +86,8 @@ def dct_hash(im):
     return d > np.median(d)
 
 
-def groups(df, root):
-    """Birleşim-bul: hash (8 yön) ya da gömme yakınlığı ile aynı fotoğrafın kopyaları."""
+def features(df, root):
+    """Her fotoğrafın 8 yöndeki algısal özeti ve ImageNet gömmesi."""
     w = EfficientNet_B0_Weights.IMAGENET1K_V1
     net, tf = efficientnet_b0(weights=w), w.transforms()
     net.classifier = torch.nn.Identity()
@@ -76,7 +103,11 @@ def groups(df, root):
         with torch.no_grad():
             e = net(torch.stack([tf(v) for v in (views[0], views[4])]).to(dev)).mean(0)
         E.append((e / e.norm()).cpu().numpy())
-    H, E = np.stack(H), np.stack(E)
+    return np.stack(H), np.stack(E)
+
+
+def groups(df, H, E):
+    """Birleşim-bul: hash (8 yön) ya da gömme yakınlığı ile aynı fotoğrafın kopyaları."""
     n = len(df)
     parent = list(range(n))
 
@@ -96,7 +127,7 @@ def groups(df, root):
     for _, ix in df[df.hint.notna()].groupby("hint").groups.items():
         for j in ix[1:]:
             parent[find(j)] = find(ix[0])
-    return [find(i) for i in range(n)], pairs, cos, H
+    return [find(i) for i in range(n)], pairs
 
 
 def main():
@@ -104,7 +135,13 @@ def main():
     ap.add_argument("--data", required=True)
     root = ap.parse_args().data
     df = collect(root)
-    df["group"], pairs, cos, H = groups(df, root)
+    H, E = features(df, root)
+    df["group"], pairs = groups(df, H, E)
+    aux = collect_aux(root)
+    HA, EA = features(aux, root)
+    copy = np.array([((H != h[0]).sum(2).min() <= HASH_BITS) or (E @ e).max() >= COS for h, e in zip(HA, EA)])
+    print("yardımcı fotoğraf:", len(aux), "| marul kopyası diye atılan:", int(copy.sum()))
+    aux[~copy].to_csv(os.path.join(root, "auxiliary.csv"), index=False)
     # Bir grubun farklı etiketli kopyaları varsa etiket güvenilmez: tüm grup atılır
     tr = df[df.source != "rathorhome"]
     amb = tr.groupby("group").label.nunique()
