@@ -8,7 +8,7 @@ from PIL import Image
 
 from app.ml.lesion import lesion_ratio, plant_fraction
 
-# Eşik altında "emin değilim": 5 katlı çapraz doğrulamada 0,7 ile fotoğrafların %79'u yanıtlanır, yanıtlananların %87'si doğru
+# Eşik altında "emin değilim": 5 katlı çapraz doğrulamada 0,7 ile fotoğrafların %76'sı yanıtlanır, yanıtlananların %89'u doğru
 CONF_MIN = 0.7
 PLANT_MIN = 0.12  # karenin en az %12'si bitki tonunda olmalı (yaprak fotoğraflarında tipik %30+)
 # sınıf -> (Türkçe ad, öneri); sıra lettuce_eval.json "classes" ile aynı olmak zorunda değil, ada göre bakılır

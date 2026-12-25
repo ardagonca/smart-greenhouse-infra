@@ -111,14 +111,16 @@ Olay: en az 3 ardışık saat nem ≥ %90. Seçim kuralı: 2. deneyde olayların
 
 | Ölçüt | CNN (ConvNeXt-Tiny) | Renk tabanlı yöntem |
 |---|---|---|
-| Makro-F1, 5 sınıf | 0,61 [0,54–0,67] | 0,29 [0,24–0,34] |
-| Makro-F1, sağlıklı / neme bağlı / viral | 0,83 [0,78–0,88] | – |
-| Makro-F1, sağlıklı / hastalıklı | 0,92 [0,89–0,95] | 0,58 [0,53–0,64] |
+| Makro-F1, 5 sınıf | 0,68 [0,60–0,74] | 0,29 [0,24–0,34] |
+| Makro-F1, sağlıklı / neme bağlı / viral | 0,85 [0,80–0,89] | – |
+| Makro-F1, sağlıklı / hastalıklı | 0,94 [0,91–0,96] | 0,58 [0,53–0,64] |
 | Dış test, sağlıklı yaprakta yanlış alarm | 0/30 | 30/30 |
+
+Eğitime PlantSeg'deki diğer bitkilerin aynı tür hastalık fotoğrafları da katılır (2.486 adet; mildiyö, külleme/Septoria, bakteri lekesi, virüs). Ölçüm yalnız marul fotoğraflarıyla yapılır, marul fotoğrafının kopyası olanlar atılır. 3 tekrarlı karşılaştırmada makro-F1 0,65'ten 0,70'e çıktı (farkın %95 aralığı 0,02–0,09); denenen üç yöntemden en iyisi seçildiği için kazanç bir miktar iyimser olabilir. Bedeli: eğitimde olmayan solgunluk fotoğraflarında "sağlıklı değil" deme oranı %67'den %38'e, potasyum eksikliğinde %90'dan %82'ye, azot eksikliğinde %87'den %67'ye indi.
 
 Aynı fotoğrafın kopyaları (döndürme, kırpma, gürültü) tek grupta tutulur, eğitim ve teste birlikte düşmez. Kenarlardaki filigran ve açıklama yazıları modele ipucu olmasın diye görüntülerin ortadaki %70'i kullanılır.
 
-- **Güven kalibrasyonu** (`ml_vision/calibrate.py`): Çapraz doğrulama tahminlerinde beklenen kalibrasyon hatası (ECE) 0,059; sıcaklık ölçekleme T = 1,01 buldu, yani model zaten iyi kalibre ve ölçekleme kazanç sağlamıyor. Güveni ≥ 0,7 olan tahminlerin %87'si doğru; fotoğrafların %21'inde "Emin değilim" denir. 0,7 eşiği korundu.
+- **Güven kalibrasyonu** (`ml_vision/calibrate.py`): Çapraz doğrulama tahminlerinde beklenen kalibrasyon hatası (ECE) 0,029; sıcaklık ölçekleme T = 0,95 buldu, yani model zaten iyi kalibre ve ölçekleme kazanç sağlamıyor. Güveni ≥ 0,7 olan tahminlerin %89'u doğru; fotoğrafların %24'ünde "Emin değilim" denir. 0,7 eşiği korundu.
 - **Karar haritası:** Fotoğraf 4×4 karoya bölünür; her karo kapatıldığında modelin güveninin ne kadar düştüğü arayüzde kırmızı katman olarak gösterilir (modelin baktığı orta %70'lik alan üzerinde). 7×7 ızgara CPU'da ~9 sn sürdüğü için 4×4 seçildi; analiz süresi ~0,4 sn'den ~3 sn'ye çıkar.
 
 ## Sınırlılıklar
@@ -126,7 +128,7 @@ Aynı fotoğrafın kopyaları (döndürme, kırpma, gürültü) tek grupta tutul
 - **Yanlış alarm çok:** Seçilen eşikte bölme başına haftada 3–5 yanlış alarm vardır (yukarıdaki tablo).
 - **Alarm nemi öngörür, hastalığı değil:** Kayıtta mildiyö gözlemi yok. Hasatta görülen Botrytis ile nemli saat sayısı arasında açık bir ilişki de bulunamadı (12 bölme; en çok Botrytis, yalnız 15 nemli saati olan bölmede). 2. deneyde Botrytis sütununun çoğu boştur; boşluğun "yok" mu "bakılmadı" mı olduğu belirsizdir.
 - **Lamba durumu kullanılamadı:** Kayıttaki lamba sütunu, ışık ölçümü sıfırken de %100 yazdığı için alınmadı. Isıtma durumu boru sıcaklığından çıkarılır.
-- **Görüntü verisi az ve karışık kaynaklı:** Bakteriyel (16 grup) ve diğer mantar (27 grup) sınıfları zayıftır (F1 0,49 ve 0,16). Sağlıklı ve hastalıklı fotoğraflar farklı kaynaklardan geldiği için model kısmen çekim tarzını öğrenmiş olabilir. Solgunluk ve besin eksikliği eğitimde yoktur.
+- **Görüntü verisi az ve karışık kaynaklı:** Bakteriyel (16 grup) ve diğer mantar (27 grup) sınıfları zayıftır (F1 0,59 ve 0,33). Sağlıklı ve hastalıklı fotoğraflar farklı kaynaklardan geldiği için model kısmen çekim tarzını öğrenmiş olabilir. Solgunluk ve besin eksikliği eğitimde yoktur.
 - **Gerçek kabin verisi henüz yok:** Tüm sonuçlar başka bir seranın verisi ve açık fotoğraf setleriyle elde edildi; kabin kurulduğunda yeniden ölçülmelidir.
 
 ## Veri kaynakları ve lisanslar
@@ -137,7 +139,7 @@ Aynı fotoğrafın kopyaları (döndürme, kırpma, gürültü) tek grupta tutul
 | Verdify (lab.verdify.ai) | Yalnız başka serada sınama ve sensör hattının denenmesi | Kamuya açık |
 | ashishjstar/lettuce-diseases (Kaggle) | Hastalıklı ve sağlıklı marul | Apache 2.0 |
 | santoshshaha/lettuce-plant-disease-dataset (Kaggle) | Sağlıklı marul (yalnız özgün görüntüler) | CC0 |
-| PlantSeg v3 (Zenodo 14935094) | Marul mildiyösü, mozaik virüsü | CC BY 4.0 |
+| PlantSeg v3 (Zenodo 14935094) | Marul mildiyösü, mozaik virüsü; diğer bitkilerin aynı tür hastalıkları (yalnız eğitim) | CC BY 4.0 |
 | rathorhome/lettuce-disease (Kaggle) | Yalnız dış test (hidroponik) | CC0 |
 
 Ham fotoğraflar depoda tutulmaz; indirme ve işleme betikleri `backend/ml_vision/` altındadır.
