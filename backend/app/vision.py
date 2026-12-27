@@ -11,12 +11,16 @@ from app.ml.lesion import lesion_ratio, plant_fraction
 # Eşik altında "emin değilim": 5 katlı çapraz doğrulamada 0,7 ile fotoğrafların %76'sı yanıtlanır, yanıtlananların %89'u doğru
 CONF_MIN = 0.7
 PLANT_MIN = 0.12  # karenin en az %12'si bitki tonunda olmalı (yaprak fotoğraflarında tipik %30+)
+# Az fotoğraflı iki sınıf (görmediği fotoğrafta F1 0,33 ve 0,59): sonuçta tür adı verilmez, yalnız "neme bağlı" denir
+WEAK = ("other_fungal", "bacterial")
+WEAK_LABEL = "Neme bağlı hastalık, türü belirsiz"
+WEAK_ADVICE = "Hastalıklı yaprakları ayırın, havalandırmayı artırın, üstten sulamadan ve ıslak bitkiye dokunmaktan kaçının. Mantar mı bakteri mi olduğu fotoğraftan güvenilir ayrılamıyor; tür için uzmana danışın."
 # sınıf -> (Türkçe ad, öneri); sıra lettuce_eval.json "classes" ile aynı olmak zorunda değil, ada göre bakılır
 LETTUCE = {
     "healthy": ("Belirgin hastalık belirtisi yok", "Belirti görülmedi; bu, yaprağın kesin sağlıklı olduğu anlamına gelmez (solgunluk ve besin eksikliği tanınmaz). İzlemeye devam edin."),
     "downy_mildew": ("Mildiyö (Bremia lactucae)", "Nemi düşürün, havalandırmayı artırın, yaprakları ıslatmadan sulayın; hastalıklı yaprakları uzaklaştırın. Kesin tanı için uzmana danışın."),
-    "other_fungal": ("Diğer mantar (külleme / Septoria)", "Hastalıklı yaprakları ayırın ve havalandırmayı artırın. Bu sınıfta model zayıftır, uzman doğrulaması gerekir."),
-    "bacterial": ("Bakteriyel yaprak lekesi", "Hastalıklı yaprakları ayırın, üstten sulamadan ve ıslak bitkiye dokunmaktan kaçının. Uzman doğrulaması gerekir."),
+    "other_fungal": ("Diğer mantar (külleme / Septoria)", WEAK_ADVICE),
+    "bacterial": ("Bakteriyel yaprak lekesi", WEAK_ADVICE),
     "viral": ("Viral hastalık (marul mozaiği)", "Bitkiyi ayırın, yaprak biti ve diğer taşıyıcıları kontrol edin. Uzman doğrulaması gerekir."),
 }
 MOIST = ("downy_mildew", "other_fungal", "bacterial")  # neme bağlı hastalık sınıfları
@@ -80,6 +84,8 @@ class LeafDiagnoser:
             with open(os.path.join(self.dir, "lettuce_eval.json"), encoding="utf-8") as f:
                 ev = json.load(f)
             self.classes, self.f1, self.crop = ev["classes"], ev["macro_f1"], ev["crop_ratio"]
+            # çapraz doğrulama: model t dediğinde gerçek sınıf sayıları (karışıklık matrisinin sütunu; satır = gerçek)
+            self.said = {t: {c: ev["confusion"][i][j] for i, c in enumerate(self.classes)} for j, t in enumerate(self.classes)}
             try:
                 with open(os.path.join(self.dir, "lettuce_calibration.json"), encoding="utf-8") as f:
                     self.T = float(json.load(f)["T"])  # sıcaklık ölçekleme
@@ -115,7 +121,8 @@ class LeafDiagnoser:
         top3 = [{"class": self.classes[i], "label": LETTUCE[self.classes[i]][0], "prob": round(float(p[i]), 4)} for i in idx]
         conf = float(p[idx[0]])
         confident = conf >= CONF_MIN
-        top, label = top3[0]["class"], top3[0]["label"]
+        top = top3[0]["class"]
+        label = WEAK_LABEL if top in WEAK else top3[0]["label"]
         if not confident:
             diagnosis, severity, color = f"Emin değilim — en olası: {label}", "Uncertain", "#f59e0b"
             recommendation = "Sonuç güvenilir değil. Görüntü marul yaprağı olmayabilir ya da belirti modelin tanımadığı türdendir. Daha net, tek yapraklı ve düz arka planlı bir fotoğraf yükleyin."
@@ -126,8 +133,8 @@ class LeafDiagnoser:
             "status": "success", "diagnosis": diagnosis, "severity": severity, "color": color, "recommendation": recommendation,
             "chlorophyll_index": round(green_ratio(img) * 100, 1),
             "top3": top3,
-            "probs": {c: round(float(p[i]), 4) for i, c in enumerate(self.classes)},  # 5 sınıfın tamamı (halka grafik)
-            "confidence": round(conf, 4), "confident": confident, "macro_f1": self.f1,
+            "probs": {c: round(float(p[i]), 4) for i, c in enumerate(self.classes)},  # 5 sınıfın tamamı
+            "confidence": round(conf, 4), "confident": confident, "macro_f1": self.f1, "said": self.said[top],
             "lesion_ratio": lesion_ratio(img), "source": "onnx",
             "moist_prob": round(float(sum(p[self.classes.index(c)] for c in MOIST)), 4),
             "occlusion": {"grid": occlusion_grid(self.sess, x, self.T, int(idx[0])), "crop": self.crop},
@@ -146,4 +153,14 @@ if __name__ == "__main__":
     buf = io.BytesIO()
     Image.new("RGB", (300, 300), (30, 30, 30)).save(buf, "PNG")
     assert leaf_diagnoser.diagnose(buf.getvalue())["status"] in ("not_leaf", "success")  # model yoksa renk kuralı
+    if leaf_diagnoser.sess:
+        real = leaf_diagnoser.sess
+        for i, c in enumerate(leaf_diagnoser.classes):  # sahte oturum hep c sınıfını seçer: zayıf sınıfta tür adı verilmez
+            leaf_diagnoser.sess = type("S", (), {"run": lambda self, _, f: [np.tile(9.0 * np.eye(5)[i], (len(f["x"]), 1))]})()
+            assert leaf_diagnoser._classify(Image.new("RGB", (50, 50), (40, 160, 40)))["diagnosis"] == (WEAK_LABEL if c in WEAK else LETTUCE[c][0])
+        leaf_diagnoser.sess = real
+        with open(os.path.join(ML_DIR, "lettuce_eval.json"), encoding="utf-8") as f:
+            pc = json.load(f)["per_class"]
+        for c, row in leaf_diagnoser.said.items():  # sütun doğru okunduysa isabet, dosyadaki precision ile aynı çıkar
+            assert abs(row[c] / sum(row.values()) - pc[c]["precision"]) < 0.001
     print("OK")
