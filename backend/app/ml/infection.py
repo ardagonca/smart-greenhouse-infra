@@ -10,7 +10,7 @@ import pandas as pd
 
 # shortcut: yaprak ıslaklığı sensörü yok, nem >= %90 olan saat ıslak sayılır (vekil); sensör gelince doğrudan ölçüm kullanılmalı
 WET_RH, WET_H, T_WET, POST_H, T_POST = 90.0, 3, 20.0, 4, 22.0
-LAT, LON, TZ = 52.03, 4.53, "Europe/Amsterdam"  # marul kaydının serası (Bleiswijk); kabin kurulunca onun konumu
+LAT, LON, TZ = 52.03, 4.53, "Europe/Amsterdam"  # marul kaydının serası (Bleiswijk); veri kaynağı değişirse onun konumu
 
 
 def sunrise_hour(day):

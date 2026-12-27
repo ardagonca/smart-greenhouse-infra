@@ -1,4 +1,4 @@
-"""Marul serası kaydı (Wageningen, Bleiswijk, 2022): eğitim verisi ve kabin kurulana kadar arayüzün veri kaynağı.
+"""Marul serası kaydı (Wageningen, Bleiswijk, 2022): eğitim verisi ve arayüzün veri kaynağı.
 
 Kayıt gün gün oynatılır: serada saat şimdi 14:05 ise kayıttaki bir günün 14:05'i "şu an" sayılır.
 Yanıtlardaki tüm zamanlar kaydın gerçek tarihidir (2022).

@@ -74,6 +74,6 @@ Mevcut ölçülmüş zayıflıklar: kışın alarmların yalnız %16'sı doğru,
 
 ## Bilinen sınırlılıklar (bu planla değişmeyecekler)
 
-- Tüm sonuçlar başka bir seranın (Hollanda, 2022) kaydına dayanır; Türkiye koşullarına ve marul kabinine genellenmesi doğrulanmamıştır.
+- Tüm sonuçlar başka bir seranın (Hollanda, 2022) kaydına dayanır; Türkiye koşullarına genellenmesi doğrulanmamıştır.
 - Canlı kamera yoktur; görüntü modeli yalnız yüklenen fotoğraflarla çalışır.
 - Görüntü verisi az ve karışık kaynaklıdır (309 fotoğraf grubu); bakteriyel ve diğer mantar sınıfları zayıftır.

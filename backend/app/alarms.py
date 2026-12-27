@@ -39,7 +39,7 @@ class AlarmService:
 
     def __init__(self, db, forecaster, source):
         self.db, self.forecaster, self.source = db, forecaster, source
-        self._acked = {}  # shortcut: kayıt oynatılırken "gördüm" onayı yalnız bellekte; kabin bağlanınca alarm_events kullanılır
+        self._acked = {}  # shortcut: kayıt oynatılırken "gördüm" onayı yalnız bellekte; canlı kaynak bağlanırsa alarm_events kullanılır
 
     def _predict(self, end_date):
         return self.forecaster.predict(self.source.window(end_date))
@@ -78,7 +78,7 @@ class AlarmService:
 
     async def notify(self, send=notify.send, path=NOTIFIED):
         """Yeni açılan ya da önceliği yükselen alarmı bir kez bildirir; gönderilemezse sonraki turda yeniden dener.
-        shortcut: alarm olaylarını okur; canlı kaynakta veritabanı yokken bildirim gitmez, kabin tek başına çalışacaksa ele alınmalı."""
+        shortcut: alarm olaylarını okur; canlı kaynakta veritabanı yokken bildirim gitmez, sistem veritabanısız çalışacaksa ele alınmalı."""
         a = next(iter(await self.list(1)), None)
         if not a or a["closed_at"] or a["acknowledged_at"]:
             return False
@@ -114,7 +114,7 @@ class AlarmService:
         return out[::-1]
 
     async def list(self, limit, date=None):
-        if not self.source.recorded:  # shortcut: canlı kaynakta date yok sayılır; kabin bağlanınca list_alarms'a tarih süzgeci ekle
+        if not self.source.recorded:  # shortcut: canlı kaynakta date yok sayılır; canlı kaynak bağlanırsa list_alarms'a tarih süzgeci ekle
             return await self.db.list_alarms(limit)
         return (await asyncio.to_thread(self._replayed, await self.db.latest_leaf(), date))[:limit]
 
