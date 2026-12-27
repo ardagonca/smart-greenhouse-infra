@@ -226,9 +226,9 @@ export default function Monitoring({ active = true }) {
       </div>
 
       <div className="mn-shell">
-      {/* Görünüm seçimi: dar simge şeridi, üstüne gelince içeriğin üstünde açılır */}
+      {/* Görünüm seçimi: içeriğin üstünde, hep açık sekme çubuğu */}
       <nav className="mn-side" aria-label="İzleme bölümleri">
-        <div role="tablist" aria-orientation="vertical" aria-label="İzleme görünümü" className="mn-side-list">
+        <div role="tablist" aria-orientation="horizontal" aria-label="İzleme görünümü" className="mn-side-list">
           {VIEWS.map(([id, label], index) => (
             <button key={id} id={`mn-tab-${id}`} role="tab" aria-selected={view === id}
               aria-controls={`mn-view-${id}`} tabIndex={view === id ? 0 : -1}
