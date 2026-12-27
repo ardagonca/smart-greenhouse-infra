@@ -5,7 +5,7 @@ Kaynaklar (zip'ler x_<ad> klasörlerine açılmış olmalı):
 - ashishjstar/lettuce-diseases (Kaggle, Apache 2.0): hastalıklı orijinaller + tarlada telefonla çekilmiş sağlıklılar
 - santoshshaha/lettuce-plant-disease-dataset (Kaggle, CC0): yalnız artırılmamış sağlıklı orijinaller (h#.jpg); hastalıklıları ashishjstar'ın artırılmış kopyası
 - PlantSeg v3 (Zenodo 14935094, CC BY 4.0): marul mildiyösü, marul mozaik virüsü
-- rathorhome/lettuce-disease (Kaggle, CC0): hidroponik, Raspberry Pi kamera; EĞİTİME GİRMEZ, dış test (kabin koşuluna en yakın kaynak)
+- rathorhome/lettuce-disease (Kaggle, CC0): hidroponik, Raspberry Pi kamera; EĞİTİME GİRMEZ, dış test
 
 Kopya eşleme: 8 yön (çevirme/döndürme) algısal özet VEYA ImageNet gömmesi çok yakın -> aynı grup. Bölme bu gruplarla yapılır.
 

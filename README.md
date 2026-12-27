@@ -4,7 +4,7 @@
 
 Örtü altı marul yetiştiriciliğinde yüksek nem kaynaklı hastalık riskini **belirtiler ortaya çıkmadan** öngörmeyi ve yaprak fotoğrafındaki bulguyla birleştirmeyi amaçlayan bir prototip (TÜBİTAK 1002-A önerisinin yazılım altyapısı).
 
-Kabin ve sensör düğümleri kurulana kadar sistem, gerçek bir marul serasının **2022 kaydını** oynatır (3. Otonom Sera Yarışması, Wageningen Üniversitesi, Bleiswijk, Hollanda; 6 bölme × 2 deney, 5 dakikalık ölçüm). Günün saati gerçek saatle birlikte ilerler; arayüzdeki tüm tarihler kaydın kendi tarihleridir ve takvimden yalnız verisi olan günler (3 Şubat – 17 Mart 2022) seçilebilir. Canlı veri akışı yoktur.
+Sistem, gerçek bir marul serasının **2022 kaydını** oynatır (3. Otonom Sera Yarışması, Wageningen Üniversitesi, Bleiswijk, Hollanda; 6 bölme × 2 deney, 5 dakikalık ölçüm). Günün saati gerçek saatle birlikte ilerler; arayüzdeki tüm tarihler kaydın kendi tarihleridir ve takvimden yalnız verisi olan günler (3 Şubat – 17 Mart 2022) seçilebilir. Canlı veri akışı yoktur.
 
 ## Mimari
 
@@ -17,7 +17,7 @@ Yaprak fotoğrafı (arayüzden) ────────────────
                                                                       └─ REST + WebSocket ─► React/Electron arayüz
 
 Verdify saatlik arşiv ─► publisher ─► MQTT ─► bridge ─► FastAPI ─► Supabase (yalnız arşivlenir, ekranda gösterilmez)
-(ileride: kabindeki ESP32 sensör düğümleri aynı hattı kullanır)
+(gerçek sensör düğümleri bağlanırsa aynı hattı kullanabilir)
 ```
 
 | Servis (Docker) | Görev |
@@ -83,7 +83,7 @@ Görüntü modeli GPU'lu bir ortamda eğitilir: `backend/ml_vision/lettuce_data.
 | **CNN-LSTM (sistemde kullanılan)** | 0,126 [0,122–0,131] | 0,719 | 0,559 |
 
 - CNN-LSTM, GBM'den üç ölçüde de anlamlı olarak daha iyidir (eşli bootstrap; MAE farkı −0,023 [−0,027; −0,019]). PR-AUC ve MCC, 0,40 kPa eşiğine göredir.
-- **Başka serada sınama:** Yalnız marulla eğitilen model, hiç görmediği Verdify serasında (Colorado, 11.231 saat) persistence'ı geçer: MAE 0,191'e karşı 0,222. Hata marul serasındakinin yaklaşık 1,5 katıdır; kabin verisiyle yeniden eğitilmelidir.
+- **Başka serada sınama:** Yalnız marulla eğitilen model, hiç görmediği Verdify serasında (Colorado, 11.231 saat) persistence'ı geçer: MAE 0,191'e karşı 0,222. Hata marul serasındakinin yaklaşık 1,5 katıdır; başka bir serada kullanılacaksa o seranın verisiyle yeniden eğitilmelidir.
 - Arayüzde oynatılan 1. deney, sistemdeki modelin eğitiminde yoktur (yalnız 2. deneyle eğitildi).
 
 ### Alarm eşiği (`alarm_curve.py`)
@@ -118,6 +118,8 @@ Olay: en az 3 ardışık saat nem ≥ %90. Seçim kuralı: 2. deneyde olayların
 
 Eğitime PlantSeg'deki diğer bitkilerin aynı tür hastalık fotoğrafları da katılır (2.486 adet; mildiyö, külleme/Septoria, bakteri lekesi, virüs). Ölçüm yalnız marul fotoğraflarıyla yapılır, marul fotoğrafının kopyası olanlar atılır. 3 tekrarlı karşılaştırmada makro-F1 0,65'ten 0,70'e çıktı (farkın %95 aralığı 0,02–0,09); denenen üç yöntemden en iyisi seçildiği için kazanç bir miktar iyimser olabilir. Bedeli: eğitimde olmayan solgunluk fotoğraflarında "sağlıklı değil" deme oranı %67'den %38'e, potasyum eksikliğinde %90'dan %82'ye, azot eksikliğinde %87'den %67'ye indi.
 
+**Denendi, alınmadı: 6. sınıf (besin eksikliği/solgunluk).** Bu gerilemeyi gidermek için hidroponik marul karelerinden kesilen 1.155 besin eksikliği ve 625 sağlıklı bitki görüntüsü (ayberkgezer, MIT) eğitime eklendi; iki tarif 3 tekrar × 5 katla karşılaştırıldı. Dış testte "sağlıklı değil" deme oranı solgunlukta %41,6'dan %42,5'e, potasyum eksikliğinde %82,3'ten %87,2'ye, azot eksikliğinde %74,2'den %76,0'ya çıktı. Ortalama artış 2,5 puandır (%95 aralığı 0,02–5,3); önceden yazılan "aralık sıfırın üstünde olmalı" şartı kıl payı sağlandı, ancak alt sınır bootstrap tohumuna göre sıfırın altına inebiliyor ve 15 eğitim çiftinin yalnız 9'unda artış var. 5 sınıf makro-F1 0,707'den 0,698'e indi, 30 sağlıklı yaprakta ortalama yanlış alarm 0,67'den 0,13'e düştü. Solgunluk düzelmediği ve kazanç kararsız olduğu için 5 sınıflı model korundu.
+
 Aynı fotoğrafın kopyaları (döndürme, kırpma, gürültü) tek grupta tutulur, eğitim ve teste birlikte düşmez. Kenarlardaki filigran ve açıklama yazıları modele ipucu olmasın diye görüntülerin ortadaki %70'i kullanılır.
 
 - **Güven kalibrasyonu** (`ml_vision/calibrate.py`): Çapraz doğrulama tahminlerinde beklenen kalibrasyon hatası (ECE) 0,029; sıcaklık ölçekleme T = 0,95 buldu, yani model zaten iyi kalibre ve ölçekleme kazanç sağlamıyor. Güveni ≥ 0,7 olan tahminlerin %89'u doğru; fotoğrafların %24'ünde "Emin değilim" denir. 0,7 eşiği korundu.
@@ -129,7 +131,7 @@ Aynı fotoğrafın kopyaları (döndürme, kırpma, gürültü) tek grupta tutul
 - **Alarm nemi öngörür, hastalığı değil:** Kayıtta mildiyö gözlemi yok. Hasatta görülen Botrytis ile nemli saat sayısı arasında açık bir ilişki de bulunamadı (12 bölme; en çok Botrytis, yalnız 15 nemli saati olan bölmede). 2. deneyde Botrytis sütununun çoğu boştur; boşluğun "yok" mu "bakılmadı" mı olduğu belirsizdir.
 - **Lamba durumu kullanılamadı:** Kayıttaki lamba sütunu, ışık ölçümü sıfırken de %100 yazdığı için alınmadı. Isıtma durumu boru sıcaklığından çıkarılır.
 - **Görüntü verisi az ve karışık kaynaklı:** Bakteriyel (16 grup) ve diğer mantar (27 grup) sınıfları zayıftır (F1 0,59 ve 0,33). Sağlıklı ve hastalıklı fotoğraflar farklı kaynaklardan geldiği için model kısmen çekim tarzını öğrenmiş olabilir. Solgunluk ve besin eksikliği eğitimde yoktur.
-- **Gerçek kabin verisi henüz yok:** Tüm sonuçlar başka bir seranın verisi ve açık fotoğraf setleriyle elde edildi; kabin kurulduğunda yeniden ölçülmelidir.
+- **Kendi ölçümümüz yok:** Tüm sonuçlar Hollanda'daki bir seranın kaydı ve açık fotoğraf setleriyle elde edildi; başka bir serada, örneğin Türkiye koşullarında doğrulanmadı.
 
 ## Veri kaynakları ve lisanslar
 

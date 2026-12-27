@@ -9,7 +9,7 @@ Protokol (sonuç görülmeden sabitlendi):
   3 tekrar × 5 katlı ön deneyde marul fotoğraflarında makro-F1 0,65 -> 0,70 (kopyalar çıkınca; eşli farkın %95 aralığı 0,02–0,09).
 - Birincil ölçüt: makro-F1, her gruptan TEK temsilci fotoğrafla; %95 aralık grup bootstrap (2000).
 - Temel modeller: prototipteki renk eşik kuralı (yalnız sağlıklı/hastalıklı ayırır) ve renk oranlarıyla eğitilen sığ karar ağacı (5 sınıf).
-- Dış test: rathorhome (hidroponik, Raspberry Pi kamera) eğitime girmez; sağlıklıdaki yanlış pozitif oranı kabin hedefinin (<%10) vekilidir.
+- Dış test: rathorhome (hidroponik, Raspberry Pi kamera) eğitime girmez; sağlıklıdaki yanlış pozitif oranı için hedef <%10.
 """
 import argparse
 import json
