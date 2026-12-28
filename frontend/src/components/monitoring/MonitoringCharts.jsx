@@ -1,8 +1,8 @@
-import { API, MAX_D, periodText, shortDay } from '../../api';
+import { API, MAX_D, VPD_ALARM, periodText, shortDay } from '../../api';
 import React, { useEffect, useState } from 'react';
 import {
   ResponsiveContainer, BarChart, Bar, Cell, XAxis, YAxis, Tooltip, CartesianGrid,
-  LineChart, Line, Legend,
+  LineChart, Line, Legend, ReferenceArea, ReferenceLine,
 } from 'recharts';
 import { motion, useReducedMotion } from 'motion/react';
 import { Reveal } from '../../motionKit';
@@ -68,6 +68,64 @@ function Card({ title, sub, children, wide, right, visible = true }) {
   );
 }
 
+// 6 saat önceki tahmin ile ölçülen VPD; ikisi de o saatte biten 6 saatin ortalaması
+function ForecastCheck({ days, refreshKey }) {
+  const [d, setD] = useState(null);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    fetch(`${API}/api/ml/forecast_check?days=${days}`)
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(j => { if (live) { setD(j.data); setError(false); } })
+      .catch(() => { if (live) setError(true); });
+    return () => { live = false; };
+  }, [days, refreshKey]);
+
+  if (!d) return <div className={`mc-state mc-wide${error ? ' bad' : ''}`} role={error ? 'alert' : 'status'}>{error ? 'Could not load the forecast check. Refresh the page to try again.' : 'Loading charts…'}</div>;
+
+  const { rows } = d;
+  const now = rows.findLast(r => r.actual != null)?.time;
+  // Ölçülen ortalamanın eşiğin altında kaldığı aralıklar; tek saatlik aralık da görünsün diye bir sonraki saate uzar
+  const humid = [];
+  rows.forEach((r, i) => {
+    if (r.actual == null || r.actual >= VPD_ALARM) return;
+    const end = rows[Math.min(i + 1, rows.length - 1)].time;
+    if (humid.at(-1)?.[1] === r.time) humid.at(-1)[1] = end;
+    else humid.push([r.time, end]);
+  });
+  const dayHour = (t) => `${shortDay(t)}, ${hour(t)}`;
+
+  return (
+    <Card wide title="Did the forecast hold?" sub={`${periodText(rows[0].time, now, true)} · 6-hour mean VPD (kPa) and what the model said 6 hours earlier`}
+      right={<div className="mc-legend"><span><i style={{ background: '#326e96' }} />Measured</span><span><i style={{ background: '#c2570c' }} />Forecast 6 h earlier</span><span><i style={{ background: '#cfe0ea' }} />Very humid (&lt;{VPD_ALARM})</span></div>}>
+      {error && <div className="mc-note" role="alert">Could not load current data, showing the last data received.</div>}
+      <dl className="mc-facts">
+        <div><dt>Very humid hours foreseen</dt><dd>{d.humid ? `${d.caught} of ${d.humid}` : 'None occurred'}</dd></div>
+        <div><dt>False warnings</dt><dd>{d.false} h</dd></div>
+        <div><dt>Average error</dt><dd>{d.mae == null ? '--' : `${fmtK(d.mae)} kPa`}</dd></div>
+      </dl>
+      <div className="mc-chart" role="img" aria-label={`Measured and forecast VPD over ${days} days. ${d.caught} of ${d.humid} very humid hours were foreseen, ${d.false} false warnings.`}>
+        <Reveal k={days}>
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={rows}>
+              <CartesianGrid vertical={false} stroke="#eef2f7" />
+              {humid.map(([a, b]) => <ReferenceArea key={a} x1={a} x2={b} fill="#cfe0ea" fillOpacity={0.6} />)}
+              <XAxis dataKey="time" ticks={rows.filter(r => hour(r.time) === '00:00').map(r => r.time)} tickFormatter={shortDay} tick={AXIS} axisLine={false} tickLine={false} minTickGap={24} />
+              <YAxis tick={AXIS} axisLine={false} tickLine={false} width={34} domain={[0, 'auto']} tickFormatter={v => v.toFixed(1)} />
+              <Tooltip content={<Tip unit=" kPa" digits={2} fmt={dayHour} />} />
+              <ReferenceLine y={VPD_ALARM} stroke="#64748b" strokeDasharray="5 4" />
+              <Line type="monotone" dataKey="actual" name="Measured" stroke="#326e96" strokeWidth={2.5} dot={false} isAnimationActive={false} />
+              <Line type="monotone" dataKey="forecast" name="Forecast 6 h earlier" stroke="#c2570c" strokeWidth={2} dot={false} isAnimationActive={false} />
+            </LineChart>
+          </ResponsiveContainer>
+        </Reveal>
+      </div>
+      <p className="mc-heat-read">The forecast line runs 6 hours past the last measurement: that part has not happened yet in the recording.</p>
+    </Card>
+  );
+}
+
 export default function MonitoringCharts({ active = true, refreshKey = 0 }) {
   const [category, setCategory] = useState('climate');
   const [days, setDays] = useState(7);
@@ -107,7 +165,7 @@ export default function MonitoringCharts({ active = true, refreshKey = 0 }) {
   );
 
   const categories = <div className="mc-categories" role="group" aria-label="Chart type">
-    {[['climate', 'Climate'], ['vpd', 'VPD analysis'], ['equipment', 'Equipment']].map(([id, label]) =>
+    {[['climate', 'Climate'], ['vpd', 'VPD analysis'], ['equipment', 'Equipment'], ['forecast', 'Forecast check']].map(([id, label]) =>
       <button key={id} aria-pressed={category === id} onClick={() => setCategory(id)}>{label}</button>)}
   </div>;
 
@@ -136,6 +194,8 @@ export default function MonitoringCharts({ active = true, refreshKey = 0 }) {
       {status === 'error' && <div className="mc-note" role="alert">Could not load current data, showing the last data received.</div>}
 
       <motion.div className="mc-grid" aria-busy={loading} animate={{ opacity: loading ? 0.5 : 1 }} transition={{ duration: reduce ? 0 : 0.25 }}>
+        {active && category === 'forecast' && <ForecastCheck days={days} refreshKey={refreshKey} />}
+
         <Card visible={active && category === 'vpd'} wide title="VPD distribution" sub={`${periodText(...d.vpd_period)} · ${total ? Math.round((inTarget / total) * 100) : 0}% within the reference range`}
           right={<div className="mc-legend"><span><i style={{ background: '#467c9b' }} />Humid &lt;0.8</span><span><i style={{ background: '#4a9277' }} />Reference 0.8–1.2</span><span><i style={{ background: '#c49a54' }} />Dry ≥1.2</span></div>}>
           <div className="mc-chart">

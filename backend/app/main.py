@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from app.alarms import AlarmService
 from app.db import database as db
 from app.lettuce import MAX_D, lettuce
-from app.ml.forecast import forecaster
+from app.ml.forecast import HOR, WIN, forecaster
 from app.tasks import Scheduler
 from app.vision import leaf_diagnoser
 
@@ -136,6 +136,12 @@ async def api_alarm_ack(alarm_id: int, date: str | None = None):
     if not await alarms.ack(alarm_id, date):
         return JSONResponse(status_code=404, content={"detail": "alarm not found"})
     return {"ok": True}
+
+
+@app.get("/api/ml/forecast_check")
+async def api_ml_forecast_check(days: int = 7):  # 6 saat önceki tahmin ile ölçülen VPD yan yana
+    hours = max(1, min(days, MAX_D)) * 24 + WIN + HOR - 1  # ilk satır için pencere + ufuk kadar geçmiş gerekir
+    return await _thread(lambda: forecaster.check(lettuce.window(hours=hours)))
 
 
 @app.get("/api/ml/compare")
