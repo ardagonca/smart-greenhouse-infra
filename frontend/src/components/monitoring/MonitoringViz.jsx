@@ -7,9 +7,9 @@ import { ResponsiveContainer, ComposedChart, Area, Line, YAxis } from 'recharts'
 // Mini trend: area (ana seri) + isteğe bağlı kesikli hedef/ikinci çizgi
 export function Spark({ data, k, color, k2, color2, gid, active = true }) {
   if (!active) return null;
-  if (!data?.some(d => d[k] != null)) return <div className="mv-spark mv-empty">veri yok</div>;
+  if (!data?.some(d => d[k] != null)) return <div className="mv-spark mv-empty">no data</div>;
   return (
-    <div className="mv-spark" role="img" aria-label={`${({ vpd: 'VPD', temp: 'Sıcaklık', dew: 'Çiy noktası', solar: 'Güneş ışınımı' })[k] || 'Ölçüm'} eğilimi`}>
+    <div className="mv-spark" role="img" aria-label={`${({ vpd: 'VPD', temp: 'Temperature', dew: 'Dew point', solar: 'Solar radiation' })[k] || 'Reading'} trend`}>
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={data} accessibilityLayer={false} margin={{ top: 4, right: 2, bottom: 2, left: 2 }}>
           <defs>

@@ -13,6 +13,7 @@
     "electron:build": "vite build && electron-builder"
   },
   "dependencies": {
+    "@fontsource-variable/outfit": "^6.0.0",
     "@react-three/drei": "^10.7.8",
     "@react-three/fiber": "^9.7.0",
     "clsx": "^2.1.1",

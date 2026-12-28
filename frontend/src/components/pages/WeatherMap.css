@@ -3,7 +3,6 @@
   width: 100%;
   height: calc(100vh - 64px); /* assuming header is 64px */
   overflow: hidden;
-  font-family: 'Inter', sans-serif;
 }
 
 .leaflet-map-background {
@@ -344,7 +343,7 @@
 
 /* Overview kartlarıyla uyum: yumuşak beyaz kart, 24 px köşe, gri başlık meta, hap sekmeler */
 .bottom-cards { align-items: stretch; }
-.glass-card { border-radius: 24px; padding: 20px; gap: 14px; background: #fffffff2; box-shadow: 0 10px 30px #0f172a14; font-family: 'Outfit', sans-serif; }
+.glass-card { border-radius: 24px; padding: 20px; gap: 14px; background: #fffffff2; box-shadow: 0 10px 30px #0f172a14; }
 .glass-card h3 { font-size: 1rem; color: #0f172a; }
 .airflow-card { align-items: stretch; }
 .airflow-content { margin: 0; }
@@ -373,7 +372,7 @@
   background: radial-gradient(circle at 50% 35%, #ffffffa6 0%, #ffffff73 60%, #f0fdfa66 100%);
   backdrop-filter: blur(6px) saturate(1.2); -webkit-backdrop-filter: blur(6px) saturate(1.2);
   border: 1px solid #ffffffcc; box-shadow: 0 18px 40px #0f766e1a, 0 2px 6px #0f172a0d;
-  color: #0f172a; gap: 2px; font-family: 'Outfit', sans-serif;
+  color: #0f172a; gap: 2px;
 }
 .bubble .b-icon { position: relative; width: 22px; height: 20px; margin-bottom: 4px; }
 .bubble .b-icon i { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: #14b8a6; }
@@ -394,3 +393,6 @@
 .weather-map-container .leaflet-control-zoom { border: 0 !important; display: flex; flex-direction: column; gap: 10px; }
 .weather-map-container .leaflet-control-zoom a { width: 44px !important; height: 44px !important; line-height: 42px !important; border-radius: 50% !important; border: 0 !important; background: #fff; color: #0f172a; font-size: 20px; box-shadow: 0 6px 18px #0f172a1f; }
 .weather-map-container .leaflet-control-zoom a:hover { background: #f1f5f9; }
+
+/* leaflet.css haritadaki yazılara Helvetica verir */
+.weather-map-container .leaflet-container { font-family: inherit; }

@@ -34,9 +34,9 @@ export default function Header({ activeTab, onTabChange }) {
         body: JSON.stringify({ name: form.name.trim(), email: form.email.trim() || null }) });
       if (!res.ok) throw new Error();
       setProfile((await res.json()).data);
-      setMsg({ ok: true, text: 'Kaydedildi' });
+      setMsg({ ok: true, text: 'Saved' });
     } catch {
-      setMsg({ ok: false, text: 'Kaydedilemedi: ad 1-50 karakter, e-posta geçerli olmalı' });
+      setMsg({ ok: false, text: 'Could not save: name must be 1–50 characters and the email valid' });
     }
   };
 
@@ -48,7 +48,7 @@ export default function Header({ activeTab, onTabChange }) {
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
         </svg>
-        <span>Akıllı Sera</span>
+        <span>Smart Greenhouse</span>
       </div>
       
       <div className="nav-tabs">
@@ -80,15 +80,15 @@ export default function Header({ activeTab, onTabChange }) {
           {open && (
             <form onSubmit={save} style={{position: 'absolute', right: 0, top: 'calc(100% + 8px)', width: '260px', zIndex: 50, background: 'white',
               borderRadius: '16px', boxShadow: '0 10px 30px rgba(0,0,0,0.12)', padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px'}}>
-              <label style={{fontSize: '0.75rem', color: 'var(--text-muted)'}}>Ad
+              <label style={{fontSize: '0.75rem', color: 'var(--text-muted)'}}>Name
                 <input style={field} value={form.name} maxLength={50} required onChange={e => setForm({ ...form, name: e.target.value })} />
               </label>
-              <label style={{fontSize: '0.75rem', color: 'var(--text-muted)'}}>E-posta
+              <label style={{fontSize: '0.75rem', color: 'var(--text-muted)'}}>Email
                 <input style={field} type="email" value={form.email} maxLength={120} onChange={e => setForm({ ...form, email: e.target.value })} />
               </label>
-              <div style={{fontSize: '0.75rem', color: 'var(--text-muted)'}}>Rol: {profile.role}</div>
+              <div style={{fontSize: '0.75rem', color: 'var(--text-muted)'}}>Role: {profile.role}</div>
               {msg && <div style={{fontSize: '0.75rem', color: msg.ok ? '#059669' : '#dc2626'}}>{msg.text}</div>}
-              <button type="submit" style={{padding: '8px', border: 'none', borderRadius: '8px', background: 'var(--accent-blue)', color: 'white', fontWeight: 600, cursor: 'pointer'}}>Kaydet</button>
+              <button type="submit" style={{padding: '8px', border: 'none', borderRadius: '8px', background: 'var(--accent-blue)', color: 'white', fontWeight: 600, cursor: 'pointer'}}>Save</button>
             </form>
           )}
         </div>

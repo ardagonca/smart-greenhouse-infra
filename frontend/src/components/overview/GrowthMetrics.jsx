@@ -76,27 +76,27 @@ export default function GrowthMetrics({ sensorData, isToday, selectedDate, setSe
   const validVpds = trends.filter(t => t.vpd !== null);
   const avgVpd = validVpds.length > 0 ? (validVpds.reduce((sum, curr) => sum + curr.vpd, 0) / validVpds.length).toFixed(2) : (sensorData && sensorData.vpd ? sensorData.vpd.toFixed(2) : null);
   
-  // 0,8–1,2 kPa: marul için referans aralık; VPD_ALARM altı: nem alarmı bölgesi
-  let vpdStatusText = 'Veri yok';
+  // 0.8–1.2 kPa: marul için referans aralık; VPD_ALARM altı: nem alarmı bölgesi
+  let vpdStatusText = 'No data';
   let vpdPercent = 0;
   
   if (avgVpd !== null) {
     const vpd = parseFloat(avgVpd);
     vpdPercent = Math.min((vpd / 2.5) * 100, 100); // map 0-2.5 to 0-100%
     if (vpd >= 0.8 && vpd <= 1.2) {
-      vpdStatusText = 'İdeal terleme aralığı';
+      vpdStatusText = 'Ideal transpiration range';
     } else if (vpd < VPD_ALARM) {
-      vpdStatusText = 'Çok nemli · küf riski';
+      vpdStatusText = 'Very humid · mould risk';
     } else if (vpd < 0.8) {
-      vpdStatusText = 'Referansın altında · nemli';
+      vpdStatusText = 'Below reference · humid';
     } else {
-      vpdStatusText = 'Yüksek · bitki stresi';
+      vpdStatusText = 'High · plant stress';
     }
   }
   
   const getDisplayLabel = () => {
-    if (isToday) return 'Oynatılan gün';
-    return new Date(selectedDate).toLocaleDateString('tr-TR', { weekday: 'long' });
+    if (isToday) return 'Replayed day';
+    return new Date(selectedDate).toLocaleDateString('en-GB', { weekday: 'long' });
   };
 
   const handleDateChange = (date) => {
@@ -107,7 +107,7 @@ export default function GrowthMetrics({ sensorData, isToday, selectedDate, setSe
     setShowCalendar(false);
   };
 
-  const displayDateStr = selectedDate ? new Date(selectedDate).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+  const displayDateStr = selectedDate ? new Date(selectedDate).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
   const vpdNum = avgVpd !== null ? parseFloat(avgVpd) : null;
 
   // Gösterge: 220° yay üzerinde 44 çentik; VPD 0–2,5 kPa ölçeğinde dolar
@@ -129,7 +129,7 @@ export default function GrowthMetrics({ sensorData, isToday, selectedDate, setSe
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
           <span style={{fontSize: '0.9rem', color: '#0f172a', fontWeight: '500'}}>{getDisplayLabel()}</span>
         </div>
-        <button type="button" className="ov-datebtn" onClick={toggleCalendar} aria-label={`Tarih seç, seçili ${displayDateStr}`}>{displayDateStr}</button>
+        <button type="button" className="ov-datebtn" onClick={toggleCalendar} aria-label={`Choose date, selected ${displayDateStr}`}>{displayDateStr}</button>
 
         {showCalendar && createPortal(
           <div ref={calendarRef} style={{ position: 'fixed', top: calPos.top, right: calPos.right, zIndex: 1000 }}>
@@ -139,7 +139,7 @@ export default function GrowthMetrics({ sensorData, isToday, selectedDate, setSe
               minDate={span ? new Date(`${span.first_day}T00:00`) : undefined}
               maxDate={span ? new Date(`${span.last_day}T00:00`) : undefined}
               minDetail="year"
-              locale="tr-TR"
+              locale="en-GB"
               calendarType="gregory"
             />
           </div>,
@@ -149,30 +149,30 @@ export default function GrowthMetrics({ sensorData, isToday, selectedDate, setSe
 
       <div className="ov-gauge-card">
         <div className="ov-head">
-          <h3>VPD performansı</h3>
-          <span className="ov-date">{validVpds.length ? 'Günlük ortalama' : isToday ? 'Anlık' : ''}</span>
+          <h3>VPD performance</h3>
+          <span className="ov-date">{validVpds.length ? 'Daily average' : isToday ? 'Current' : ''}</span>
         </div>
 
         <div className="ov-gauge">
-          <svg viewBox="0 0 280 170" role="img" aria-label={`VPD ${avgVpd ?? 'veri yok'} kPa, ${vpdStatusText}`}>
+          <svg viewBox="0 0 280 170" role="img" aria-label={`VPD ${avgVpd ?? 'no data'} kPa, ${vpdStatusText}`}>
             {ticks.map((t, i) => (
               <line key={i} x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke="#fff" strokeOpacity={t.on ? 1 : 0.4} strokeWidth={t.long ? 2.6 : 1.6} strokeLinecap="round" />
             ))}
           </svg>
           <div className="ov-gauge-val">
-            <b>{avgVpd !== null ? Number(avgVpd).toLocaleString('tr-TR', { minimumFractionDigits: 2 }) : '--'}</b><small>kPa</small>
+            <b>{avgVpd !== null ? Number(avgVpd).toLocaleString('en-GB', { minimumFractionDigits: 2 }) : '--'}</b><small>kPa</small>
             <span>{vpdStatusText}</span>
           </div>
         </div>
 
-        <div className="ov-hist" role="img" aria-label="Saatlik VPD değerleri">
+        <div className="ov-hist" role="img" aria-label="Hourly VPD values">
           {hours.map((t, i) => <i key={i} className={t.vpd >= 0.8 && t.vpd <= 1.2 ? '' : 'off'} style={{ height: `${Math.max(6, Math.min(100, (t.vpd / 2.5) * 100))}%` }} title={`${t.time} · ${t.vpd} kPa`} />)}
         </div>
 
         <div className="ov-pills">
-          <div className="ov-pill"><span>En yüksek</span><b>{maxTempC !== null ? `${maxTempC.replace('.', ',')} °C` : '--'}</b>{maxTempObj && <small>{maxTempObj.time}</small>}</div>
-          <div className="ov-pill"><span>En düşük</span><b>{minTempC !== null ? `${minTempC.replace('.', ',')} °C` : '--'}</b>{minTempObj && <small>{minTempObj.time}</small>}</div>
-          <div className="ov-pill"><span title="Marul için referans VPD aralığı">Referans</span><b>0,8–1,2</b><small>kPa</small></div>
+          <div className="ov-pill"><span>High</span><b>{maxTempC !== null ? `${maxTempC} °C` : '--'}</b>{maxTempObj && <small>{maxTempObj.time}</small>}</div>
+          <div className="ov-pill"><span>Low</span><b>{minTempC !== null ? `${minTempC} °C` : '--'}</b>{minTempObj && <small>{minTempObj.time}</small>}</div>
+          <div className="ov-pill"><span title="Reference VPD range for lettuce">Reference</span><b>0.8–1.2</b><small>kPa</small></div>
         </div>
       </div>
     </>

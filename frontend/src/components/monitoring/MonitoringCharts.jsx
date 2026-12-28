@@ -17,7 +17,7 @@ const EDGE = { stroke: '#fff', strokeWidth: 0.5 };
 const AXIS = { fill: '#64748b', fontSize: 12 };
 const LEGEND_STYLE = { fontSize: 12, color: '#475569', paddingTop: 8 };
 const hour = (t) => String(t).slice(11, 16);
-const fmtK = (v) => v.toFixed(2).replace('.', ',');
+const fmtK = (v) => v.toFixed(2);
 
 // VPD bantları: <0.8 nemli, 0.8-1.2 marul için referans, >1.2 kuru
 // Renk körlüğü için: koyu mavi / orta yeşil / açık sarı (parlaklıkları farklı) + lejantta yazı
@@ -45,7 +45,7 @@ function Tip({ active, payload, label, unit = '', digits = 1, fmt }) {
         <div key={p.dataKey} className="mc-tip-row">
           <span className="mc-dot" style={{ background: p.color || p.fill }} />
           <span>{p.name}</span>
-          <strong>{(Array.isArray(p.value) ? p.value : [p.value]).map(v => Number(v).toLocaleString('tr-TR', { minimumFractionDigits: digits, maximumFractionDigits: digits })).join('–')}{unit}</strong>
+          <strong>{(Array.isArray(p.value) ? p.value : [p.value]).map(v => Number(v).toLocaleString('en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits })).join('–')}{unit}</strong>
         </div>
       ))}
     </div>
@@ -95,25 +95,25 @@ export default function MonitoringCharts({ active = true, refreshKey = 0 }) {
   const head = (
     <div className="mc-head">
       <div>
-        <h3>Geçmiş veriler</h3>
-        <p>Marul serası kaydı; saatler sera saatidir.</p>
+        <h3>Historical data</h3>
+        <p>Lettuce greenhouse recording; times are greenhouse local time.</p>
       </div>
-      {category !== 'climate' ? <div className="mc-seg" role="group" aria-label="Zaman aralığı">
+      {category !== 'climate' ? <div className="mc-seg" role="group" aria-label="Time range">
         {[7, 14, MAX_D].map(n => (
-          <button key={n} type="button" aria-pressed={days === n} onClick={() => { setSel(null); setHeatFocus([0, 0]); setDays(n); }}>{n === MAX_D ? 'Dikimden beri' : `${n} gün`}</button>
+          <button key={n} type="button" aria-pressed={days === n} onClick={() => { setSel(null); setHeatFocus([0, 0]); setDays(n); }}>{n === MAX_D ? 'Since planting' : `${n} days`}</button>
         ))}
-      </div> : <span className="mc-period">24 saat</span>}
+      </div> : <span className="mc-period">24 hours</span>}
     </div>
   );
 
-  const categories = <div className="mc-categories" role="group" aria-label="Grafik türü">
-    {[['climate', 'İklim'], ['vpd', 'VPD analizi'], ['equipment', 'Ekipman']].map(([id, label]) =>
+  const categories = <div className="mc-categories" role="group" aria-label="Chart type">
+    {[['climate', 'Climate'], ['vpd', 'VPD analysis'], ['equipment', 'Equipment']].map(([id, label]) =>
       <button key={id} aria-pressed={category === id} onClick={() => setCategory(id)}>{label}</button>)}
   </div>;
 
   if (!d) {
-    const msg = status === 'error' ? 'Grafik verisi alınamadı. Yeniden denemek için gün aralığını değiştirin veya sayfayı yenileyin.'
-        : 'Grafikler yükleniyor…';
+    const msg = status === 'error' ? 'Could not load chart data. Change the time range or refresh the page to try again.'
+        : 'Loading charts…';
     return (
       <section className="mc-wrap">
         {head}
@@ -133,20 +133,20 @@ export default function MonitoringCharts({ active = true, refreshKey = 0 }) {
     <section className="mc-wrap">
       {head}
       {categories}
-      {status === 'error' && <div className="mc-note" role="alert">Güncel veri alınamadı, son başarılı veri gösteriliyor.</div>}
+      {status === 'error' && <div className="mc-note" role="alert">Could not load current data, showing the last data received.</div>}
 
       <motion.div className="mc-grid" aria-busy={loading} animate={{ opacity: loading ? 0.5 : 1 }} transition={{ duration: reduce ? 0 : 0.25 }}>
-        <Card visible={active && category === 'vpd'} wide title="VPD dağılımı" sub={`${periodText(...d.vpd_period)} · referans aralıkta %${total ? Math.round((inTarget / total) * 100) : 0}`}
-          right={<div className="mc-legend"><span><i style={{ background: '#467c9b' }} />Nemli &lt;0,8</span><span><i style={{ background: '#4a9277' }} />Referans 0,8–1,2</span><span><i style={{ background: '#c49a54' }} />Kuru ≥1,2</span></div>}>
+        <Card visible={active && category === 'vpd'} wide title="VPD distribution" sub={`${periodText(...d.vpd_period)} · ${total ? Math.round((inTarget / total) * 100) : 0}% within the reference range`}
+          right={<div className="mc-legend"><span><i style={{ background: '#467c9b' }} />Humid &lt;0.8</span><span><i style={{ background: '#4a9277' }} />Reference 0.8–1.2</span><span><i style={{ background: '#c49a54' }} />Dry ≥1.2</span></div>}>
           <div className="mc-chart">
             <Reveal k={d.days}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={d.vpd_histogram} barCategoryGap="12%">
                   <CartesianGrid vertical={false} stroke="#eef2f7" />
-                  <XAxis dataKey="bin" tick={AXIS} axisLine={false} tickLine={false} tickFormatter={v => v.toFixed(1).replace('.', ',')} />
+                  <XAxis dataKey="bin" tick={AXIS} axisLine={false} tickLine={false} tickFormatter={v => v.toFixed(1)} />
                   <YAxis tick={AXIS} axisLine={false} tickLine={false} width={34} />
-                  <Tooltip cursor={{ fill: 'rgba(148,163,184,0.12)' }} content={<Tip unit=" saat" digits={0} fmt={v => `VPD ${Number(v).toFixed(1).replace('.', ',')}–${(Number(v) + 0.1).toFixed(1).replace('.', ',')} kPa`} />} />
-                  <Bar dataKey="hours" name="Süre" radius={[8, 8, 0, 0]} isAnimationActive={false} {...EDGE}>
+                  <Tooltip cursor={{ fill: 'rgba(148,163,184,0.12)' }} content={<Tip unit=" h" digits={0} fmt={v => `VPD ${Number(v).toFixed(1)}–${(Number(v) + 0.1).toFixed(1)} kPa`} />} />
+                  <Bar dataKey="hours" name="Duration" radius={[8, 8, 0, 0]} isAnimationActive={false} {...EDGE}>
                     {d.vpd_histogram.map(b => <Cell key={b.bin} fill={binColor(b.bin)} />)}
                   </Bar>
                 </BarChart>
@@ -155,7 +155,7 @@ export default function MonitoringCharts({ active = true, refreshKey = 0 }) {
           </div>
         </Card>
 
-        <Card visible={active && category === 'equipment'} wide title="Ekipman çalışma süresi" sub={`Günlük toplam (dk) · ${periodText(d.runtime_daily[0]?.day, d.runtime_daily.at(-1)?.day)}`}>
+        <Card visible={active && category === 'equipment'} wide title="Equipment run time" sub={`Daily total (min) · ${periodText(d.runtime_daily[0]?.day, d.runtime_daily.at(-1)?.day)}`}>
           <div className="mc-chart">
             <Reveal k={d.days}>
               <ResponsiveContainer width="100%" height="100%">
@@ -163,7 +163,7 @@ export default function MonitoringCharts({ active = true, refreshKey = 0 }) {
                   <CartesianGrid vertical={false} stroke="#eef2f7" />
                   <XAxis dataKey="day" tickFormatter={shortDay} minTickGap={16} tick={AXIS} axisLine={false} tickLine={false} />
                   <YAxis tick={AXIS} axisLine={false} tickLine={false} width={40} />
-                  <Tooltip cursor={{ fill: 'rgba(148,163,184,0.12)' }} content={<Tip unit=" dk" fmt={shortDay} />} />
+                  <Tooltip cursor={{ fill: 'rgba(148,163,184,0.12)' }} content={<Tip unit=" min" fmt={shortDay} />} />
                   {usedEquip.map((e, k) => (
                     <Bar key={e} dataKey={e} name={d.equipment[e]} stackId="a" fill={EQUIP_COLOR[e] || '#64748b'} {...EDGE}
                       radius={k === usedEquip.length - 1 ? [6, 6, 0, 0] : 0} isAnimationActive={false} />
@@ -175,7 +175,7 @@ export default function MonitoringCharts({ active = true, refreshKey = 0 }) {
           </div>
         </Card>
 
-        <Card visible={active && category === 'climate'} wide title="Bölme sıcaklıkları" sub={`${periodText(d.zones_24h[0]?.time, d.zones_24h.at(-1)?.time, true)} (°C)`}>
+        <Card visible={active && category === 'climate'} wide title="Compartment temperatures" sub={`${periodText(d.zones_24h[0]?.time, d.zones_24h.at(-1)?.time, true)} (°C)`}>
           <div className="mc-chart">
             <Reveal k="zones">
               <ResponsiveContainer width="100%" height="100%">
@@ -194,9 +194,9 @@ export default function MonitoringCharts({ active = true, refreshKey = 0 }) {
           </div>
         </Card>
 
-        <Card visible={active && category === 'vpd'} wide title="VPD ısı haritası" sub={`${periodText(heatDays[0], heatDays.at(-1))} · saat × gün, ortalama VPD (kPa)`}
-          right={<div className="mc-scale"><span>0,4 (nemli)</span><i /><span>1,8 (kuru)</span></div>}>
-          <div className="mc-heat" role="grid" aria-label={`VPD ısı haritası, ${heatDays.length} gün. Mavi nemli, yeşil referans, kum rengi kuru. Hücreler arasında yön tuşlarıyla ilerleyin.`}>
+        <Card visible={active && category === 'vpd'} wide title="VPD heatmap" sub={`${periodText(heatDays[0], heatDays.at(-1))} · hour × day, mean VPD (kPa)`}
+          right={<div className="mc-scale"><span>0.4 (humid)</span><i /><span>1.8 (dry)</span></div>}>
+          <div className="mc-heat" role="grid" aria-label={`VPD heatmap, ${heatDays.length} days. Blue is humid, green is reference, sand is dry. Use the arrow keys to move between cells.`}>
             <div className="mc-heat-hours" aria-hidden="true">
               <span />
               {Array.from({ length: 24 }, (_, h) => <span key={h}>{h % 3 === 0 ? String(h).padStart(2, '0') : ''}</span>)}
@@ -206,7 +206,7 @@ export default function MonitoringCharts({ active = true, refreshKey = 0 }) {
                 <span className="mc-heat-day" role="rowheader">{shortDay(day)}</span>
                 {Array.from({ length: 24 }, (_, h) => {
                   const v = heatMap.get(`${day}-${h}`);
-                  const txt = v == null ? `${shortDay(day)} saat ${h}: veri yok` : `${shortDay(day)} saat ${h}: ${fmtK(v)} kPa`;
+                  const txt = v == null ? `${shortDay(day)}, ${h}:00: no data` : `${shortDay(day)}, ${h}:00: ${fmtK(v)} kPa`;
                   return (
                     <button key={h} className={`mc-cell${sel === txt ? ' sel' : ''}`} title={txt} role="gridcell" aria-label={txt}
                       data-cell={`${row}-${h}`} tabIndex={heatFocus[0] === row && heatFocus[1] === h ? 0 : -1}
@@ -227,16 +227,16 @@ export default function MonitoringCharts({ active = true, refreshKey = 0 }) {
               </div>
             ))}
           </div>
-          <p className="mc-heat-read" aria-live="polite">{sel || 'Değer için bir hücreye tıklayın.'}</p>
+          <p className="mc-heat-read" aria-live="polite">{sel || 'Click a cell to see its value.'}</p>
           <table className="mc-sr">
-            <caption>VPD günlük özeti (sera saati)</caption>
-            <thead><tr><th>Gün</th><th>Ortalama VPD (kPa)</th><th>En kuru saat</th></tr></thead>
+            <caption>Daily VPD summary (greenhouse time)</caption>
+            <thead><tr><th>Day</th><th>Mean VPD (kPa)</th><th>Driest hour</th></tr></thead>
             <tbody>
               {heatDays.map(day => {
                 const hs = Array.from({ length: 24 }, (_, h) => [h, heatMap.get(`${day}-${h}`)]).filter(([, v]) => v != null);
-                if (!hs.length) return <tr key={day}><td>{shortDay(day)}</td><td>veri yok</td><td>veri yok</td></tr>;
+                if (!hs.length) return <tr key={day}><td>{shortDay(day)}</td><td>no data</td><td>no data</td></tr>;
                 const dry = hs.reduce((a, b) => (b[1] > a[1] ? b : a));
-                return <tr key={day}><td>{shortDay(day)}</td><td>{fmtK(hs.reduce((s, [, v]) => s + v, 0) / hs.length)}</td><td>saat {dry[0]}: {fmtK(dry[1])} kPa</td></tr>;
+                return <tr key={day}><td>{shortDay(day)}</td><td>{fmtK(hs.reduce((s, [, v]) => s + v, 0) / hs.length)}</td><td>{dry[0]}:00: {fmtK(dry[1])} kPa</td></tr>;
               })}
             </tbody>
           </table>

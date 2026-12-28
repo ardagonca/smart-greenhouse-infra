@@ -16,7 +16,7 @@ const MARK = { ok: '✓', warn: '!', bad: '✕' };
 // Durum kartının kenar ışığı: renk durumu taşır, metin + ikon ayrıca yazılır (renk körlüğü)
 const BEAM = { ok: ['#34d399', '#38bdf8'], warn: ['#f59e0b', '#fde047'], bad: ['#ef4444', '#fb923c'], offline: ['#ef4444', '#fb923c'], '': ['#94a3b8', '#cbd5e1'] };
 
-// Sayı yoksa '--'; varsa Magic UI NumberTicker (tr-TR)
+// Sayı yoksa '--'; varsa Magic UI NumberTicker (en-GB)
 function Num({ v, d = 0 }) {
   if (typeof v !== 'number' || !Number.isFinite(v)) return '--';
   return <NumberTicker value={v} decimalPlaces={d} className="tracking-tight text-inherit" />;
@@ -37,20 +37,20 @@ function State({ level, children }) {
   return <span className={`mn-state ${level}`}><i aria-hidden="true">{MARK[level]}</i>{children}</span>;
 }
 
-const ACT_LABEL = { RUNNING: 'Çalışıyor', IDLE: 'Boşta', STANDBY: 'Hazırda', UNKNOWN: 'Bilinmiyor (veri yok)', OPEN: 'Açık', CLOSED: 'Kapalı', ACTIVE: 'Etkin' };
+const ACT_LABEL = { RUNNING: 'Running', IDLE: 'Idle', STANDBY: 'Standby', UNKNOWN: 'Unknown (no data)', OPEN: 'Open', CLOSED: 'Closed', ACTIVE: 'Active' };
 function ActPill({ status }) {
   const on = status === 'RUNNING' || status === 'ACTIVE';
   const cls = on ? ' on' : status === 'OPEN' ? ' open' : !(status in ACT_LABEL) || status === 'UNKNOWN' ? ' unk' : '';
-  return <Swap k={status} className={`mn-pill${cls}`}>{ACT_LABEL[status] || 'Bilinmiyor (veri yok)'}</Swap>;
+  return <Swap k={status} className={`mn-pill${cls}`}>{ACT_LABEL[status] || 'Unknown (no data)'}</Swap>;
 }
 // Türkçe ondalık, sabit hane: tüm kartlarda aynı sayı biçimi
-const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v.toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d }) : '--');
-const hhmm = (d) => d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '--');
+const hhmm = (d) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 const shortName = (name = '') => name.replace(/\s*\([^)]*\)/g, '').trim();
 // Marul gecelerinde VPD'nin 0,8 altına inmesi olağandır; uyarı yalnız alarm bölgesinde ve kuru havada verilir
 const vpdState = (v) => (v == null ? null : v < VPD_ALARM || v > 1.2 ? 'warn' : 'ok');
-const VIEWS = [['live', 'Anlık izleme'], ['history', 'Geçmiş veriler'], ['leaf', 'Yaprak kontrolü']];
-const VIEW_SUB = { live: 'İklim ve ekipman', history: 'Grafikler ve dağılımlar', leaf: 'Fotoğraftan hastalık analizi' };
+const VIEWS = [['live', 'Live view'], ['history', 'Historical data'], ['leaf', 'Leaf check']];
+const VIEW_SUB = { live: 'Climate and equipment', history: 'Charts and distributions', leaf: 'Disease analysis from a photo' };
 const ico = (d) => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
 const VIEW_ICON = {
   live: ico(<><path d="M3 12h4l3-8 4 16 3-8h4" /></>),
@@ -178,7 +178,7 @@ export default function Monitoring({ active = true }) {
   const hum = facility.humidity_pct ?? null;
   const dewC = facility.dew_point_c ?? null;
   const dewMargin = temp != null && dewC != null ? temp - dewC : null; // büyük sayı ve marj aynı anlık kaynaktan
-  const updatedText = down ? (lastOk ? `Bağlantı yok · son güncelleme ${hhmm(lastOk)}` : 'Bağlantı yok · veri alınamadı') : lastOk ? `Kayıt · ${recordedText(scadaData?.time)}` : 'Veri bekleniyor';
+  const updatedText = down ? (lastOk ? `No connection · last update ${hhmm(lastOk)}` : 'No connection · no data received') : lastOk ? `Recording · ${recordedText(scadaData?.time)}` : 'Waiting for data';
 
   const isOn = (s) => s === 'RUNNING' || s === 'ACTIVE' || s === 'OPEN';
   const runningCount = actuators.filter(a => isOn(a.status)).length;
@@ -191,11 +191,11 @@ export default function Monitoring({ active = true }) {
   const nBad = known.filter(l => l === 'bad').length;
   const nWarn = known.filter(l => l === 'warn').length;
   const missing = 2 - known.length; // ölçümü olmayan göstergeler hüküm dışı kalır
-  const tail = missing ? ` ${missing} gösterge için veri yok.` : '';
-  const verdict = !known.length ? ['', 'Veri bekleniyor', 'Anlık ölçümler henüz alınamadı.']
-    : nBad ? ['bad', 'Kontrol önerilir', 'Kondensasyon riski yüksek olabilir, değerleri kontrol edin.' + tail]
-    : nWarn ? ['warn', `${nWarn} değer normalin dışında`, (known.length - nWarn ? 'Diğer ölçüm normal aralıkta.' : 'VPD ve çiy noktası marjı normalin dışında.') + tail]
-    : ['ok', missing ? 'Ölçülen değer normal' : 'Koşullar normal', (missing ? 'Hüküm yalnızca mevcut ölçümlere dayanıyor.' : 'VPD ve çiy noktası marjı normal.') + tail];
+  const tail = missing ? ` No data for ${missing} ${missing === 1 ? 'reading' : 'readings'}.` : '';
+  const verdict = !known.length ? ['', 'Waiting for data', 'No current readings yet.']
+    : nBad ? ['bad', 'Check recommended', 'Condensation risk may be high, check the readings.' + tail]
+    : nWarn ? ['warn', `${nWarn} ${nWarn === 1 ? 'reading' : 'readings'} out of range`, (known.length - nWarn ? 'The other reading is in the normal range.' : 'VPD and dew point margin are out of range.') + tail]
+    : ['ok', missing ? 'Measured value is normal' : 'Conditions are normal', (missing ? 'Based only on the readings available.' : 'VPD and dew point margin are normal.') + tail];
   const level = down ? 'offline' : verdict[0];
   const reduce = useReducedMotion();
   const sparkOn = active && view === 'live';
@@ -203,11 +203,11 @@ export default function Monitoring({ active = true }) {
   const logs = allLogs.length > 5 && !showAllLogs ? allLogs.slice(0, 5) : allLogs;
 
   return (
-    <main className="mn" aria-label="Sera izleme">
+    <main className="mn" aria-label="Greenhouse monitoring">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="text-[1.75rem] leading-tight font-semibold tracking-[-.045em]">Sera İzleme</h2>
-          <p className="m-0 mt-1.5 text-[.875rem] text-[#64748b]">Marul serası kaydı: iklim ve ekipman tek yerde.</p>
+          <h2 className="text-[1.75rem] leading-tight font-semibold tracking-[-.045em]">Greenhouse monitoring</h2>
+          <p className="m-0 mt-1.5 text-[.875rem] text-[#64748b]">Lettuce greenhouse recording: climate and equipment in one place.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <span role="status" className={`inline-flex min-h-9 items-center gap-2 rounded-full bg-white px-3.5 shadow-[0_2px_10px_#0f172a0d] text-[.8125rem] tabular-nums backdrop-blur-md ${down ? 'text-[#b42318]' : 'text-[#50635a]'}`}>
@@ -220,15 +220,15 @@ export default function Monitoring({ active = true }) {
           <button className="inline-flex min-h-11 items-center gap-2 rounded-full border-0 bg-[#0f172a] px-5 text-[.875rem] font-medium text-white hover:bg-[#1e293b]"
             onClick={refresh} disabled={refreshing} aria-busy={refreshing}>
             <span className={`text-[1.15rem] leading-none ${refreshing ? 'mn-spinning' : ''}`} aria-hidden="true">↻</span>
-            {refreshing ? 'Yenileniyor…' : 'Yenile'}
+            {refreshing ? 'Refreshing…' : 'Refresh'}
           </button>
         </div>
       </div>
 
       <div className="mn-shell">
       {/* Görünüm seçimi: içeriğin üstünde, hep açık sekme çubuğu */}
-      <nav className="mn-side" aria-label="İzleme bölümleri">
-        <div role="tablist" aria-orientation="horizontal" aria-label="İzleme görünümü" className="mn-side-list">
+      <nav className="mn-side" aria-label="Monitoring sections">
+        <div role="tablist" aria-orientation="horizontal" aria-label="Monitoring view" className="mn-side-list">
           {VIEWS.map(([id, label], index) => (
             <button key={id} id={`mn-tab-${id}`} role="tab" aria-selected={view === id}
               aria-controls={`mn-view-${id}`} tabIndex={view === id ? 0 : -1}
@@ -253,13 +253,13 @@ export default function Monitoring({ active = true }) {
               <div className="relative flex items-start gap-3">
                 <span className="mn-hero-icon" aria-hidden="true">{down ? '!' : MARK[verdict[0]] || '…'}</span>
                 <div className="min-w-0">
-                  <span className="text-[.75rem] font-medium tracking-wide text-[#94a3b8] uppercase">Sera durumu</span>
-                  <strong className="mt-1 block text-[1.2rem] leading-snug font-semibold tracking-[-.02em] text-white">{down ? 'Güncel veriye ulaşılamıyor' : verdict[1]}</strong>
-                  <p className="m-0 mt-1 text-[.8125rem] leading-relaxed text-[#c3c9d1]">{down ? 'Bağlantı yeniden deneniyor. Görünen ölçümler son başarılı güncellemeden.' : verdict[2]}</p>
+                  <span className="text-[.75rem] font-medium tracking-wide text-[#94a3b8] uppercase">Greenhouse status</span>
+                  <strong className="mt-1 block text-[1.2rem] leading-snug font-semibold tracking-[-.02em] text-white">{down ? 'Current data is unavailable' : verdict[1]}</strong>
+                  <p className="m-0 mt-1 text-[.8125rem] leading-relaxed text-[#c3c9d1]">{down ? 'Reconnecting. The readings shown are from the last successful update.' : verdict[2]}</p>
                 </div>
               </div>
               <div className="relative mt-auto">
-                <span className="text-[.875rem] font-medium text-[#c3c9d1]">Sıcaklık · Bölme 1</span>
+                <span className="text-[.875rem] font-medium text-[#c3c9d1]">Temperature · Compartment 1</span>
                 <div className="mt-1 flex items-baseline gap-2">
                   <b className="text-[clamp(3rem,5vw,4.5rem)] leading-none font-semibold tracking-[-.06em] tabular-nums text-white"><Num v={temp} d={1} /></b>
                   <span className="text-[1.1rem] text-[#c3c9d1]">°C</span>
@@ -269,27 +269,27 @@ export default function Monitoring({ active = true }) {
             </div>
           </BlurFade>
 
-          <Metric title="VPD" hint={<span className="mn-info" title="Buhar basıncı açığı: havanın bitkiden nem alma kapasitesi. 0,8–1,2 kPa marul için referans aralık.">Referans 0,8–1,2 (marul)</span>} value={vpd} d={2} unit="kPa" delay={0.06}>
-            <State level={vpdLevel}>{vpd == null ? 'Veri yok' : vpd < VPD_ALARM ? 'Çok nemli, küf riski' : vpd < 0.8 ? 'Referansın altında, nemli' : vpd <= 1.2 ? 'Referans aralıkta' : 'Yüksek, ortam kuru'}</State>
+          <Metric title="VPD" hint={<span className="mn-info" title="Vapour pressure deficit: how strongly the air draws moisture from the plant. 0.8–1.2 kPa is the reference range for lettuce.">Reference 0.8–1.2 (lettuce)</span>} value={vpd} d={2} unit="kPa" delay={0.06}>
+            <State level={vpdLevel}>{vpd == null ? 'No data' : vpd < VPD_ALARM ? 'Very humid, mould risk' : vpd < 0.8 ? 'Below reference, humid' : vpd <= 1.2 ? 'Within reference range' : 'High, dry air'}</State>
             <Spark active={sparkOn} data={kpi} k="vpd" color="#0369a1" gid="kpiVpd" />
           </Metric>
-          <Metric title="Nem" value={hum} d={0} unit="%" delay={0.1}>
-            <span className="mn-note">Bölme 1, bağıl nem</span>
-            {hum != null && <div className="mn-bar" title={`%${num(hum, 0)} / %100`}><motion.i initial={{ width: 0 }} animate={{ width: `${Math.min(100, hum)}%` }} transition={{ duration: reduce ? 0 : 0.8, ease: 'easeOut' }} /></div>}
+          <Metric title="Humidity" value={hum} d={0} unit="%" delay={0.1}>
+            <span className="mn-note">Compartment 1, relative humidity</span>
+            {hum != null && <div className="mn-bar" title={`${num(hum, 0)}% / 100%`}><motion.i initial={{ width: 0 }} animate={{ width: `${Math.min(100, hum)}%` }} transition={{ duration: reduce ? 0 : 0.8, ease: 'easeOut' }} /></div>}
           </Metric>
-          <Metric title="Çiy noktası" value={dewC} d={1} unit="°C" delay={0.14}>
-            <State level={dewLevel}>{dewMargin == null ? 'Veri yok' : `Yoğuşma riski ${dewMargin < 2 ? 'yüksek' : dewMargin < 4 ? 'orta' : 'düşük'}`}</State>
+          <Metric title="Dew point" value={dewC} d={1} unit="°C" delay={0.14}>
+            <State level={dewLevel}>{dewMargin == null ? 'No data' : `${dewMargin < 2 ? 'High' : dewMargin < 4 ? 'Moderate' : 'Low'} condensation risk`}</State>
             <Spark active={sparkOn} data={kpi} k="dew" color="#0369a1" k2="temp" color2="#94a3b8" gid="kpiDew" />
           </Metric>
-          <Metric title="Güneş ışınımı" value={facility.solar_irradiance_w_m2} d={0} unit="W/m²" delay={0.18}>
-            <span className="mn-note">Dış ortam</span>
+          <Metric title="Solar radiation" value={facility.solar_irradiance_w_m2} d={0} unit="W/m²" delay={0.18}>
+            <span className="mn-note">Outdoors</span>
             <Spark active={sparkOn} data={kpi} k="solar" color="#b45309" gid="kpiSolar" />
           </Metric>
 
           <BlurFade delay={0.26} className="mn-col">
             <section className="mn-panel h-full" aria-labelledby="mn-zone-h">
-              <Head id="mn-zone-h" title="Bölmeler" sub="Aynı deneyde farklı ekiplerin yönettiği dört marul bölmesi." meta={`${zones.length} bölme`} />
-              {!zones.length ? <p className="mn-empty m-0">Bölme verisi bekleniyor.</p> : (
+              <Head id="mn-zone-h" title="Compartments" sub="Four lettuce compartments run by different teams in the same experiment." meta={`${zones.length} compartments`} />
+              {!zones.length ? <p className="mn-empty m-0">Waiting for compartment data.</p> : (
                 <ul className="mn-zones">
                   {zones.map(zone => {
                     const v = zone.vpd_kpa;
@@ -298,11 +298,11 @@ export default function Monitoring({ active = true }) {
                       <li key={zone.id} className={`mn-zone ${zl || ''}`}>
                         <div className="flex items-center justify-between gap-2">
                           <strong title={zone.name} className="truncate text-[.875rem] font-semibold">{shortName(zone.name)}</strong>
-                          <State level={zl}>{zl == null ? 'Veri yok' : zl === 'ok' ? 'Normal' : v < VPD_ALARM ? 'Çok nemli' : 'Kuru'}</State>
+                          <State level={zl}>{zl == null ? 'No data' : zl === 'ok' ? 'Normal' : v < VPD_ALARM ? 'Very humid' : 'Dry'}</State>
                         </div>
                         <dl className="mn-zone-vals">
-                          <div><dt>Sıcaklık</dt><dd>{num(zone.temperature_c, 1)}<span> °C</span></dd></div>
-                          <div><dt>Nem</dt><dd>{num(zone.humidity_pct, 0)}<span> %</span></dd></div>
+                          <div><dt>Temperature</dt><dd>{num(zone.temperature_c, 1)}<span> °C</span></dd></div>
+                          <div><dt>Humidity</dt><dd>{num(zone.humidity_pct, 0)}<span> %</span></dd></div>
                           <div><dt>VPD</dt><dd>{num(v, 2)}<span> kPa</span></dd></div>
                         </dl>
                       </li>
@@ -315,22 +315,22 @@ export default function Monitoring({ active = true }) {
 
           <BlurFade delay={0.3} className="mn-col">
             <section className="mn-panel h-full" aria-labelledby="mn-act-h">
-              <Head id="mn-act-h" title="Ekipman" sub="Ayrıntı için bir ekipmana tıklayın." meta={`${actuators.length ? `${runningCount}/${actuators.length} etkin · ` : ''}son 24 saat`} />
-              {!actuators.length && <p className="mn-empty m-0">Ekipman verisi bekleniyor.</p>}
+              <Head id="mn-act-h" title="Equipment" sub="Click an item for details." meta={`${actuators.length ? `${runningCount}/${actuators.length} active · ` : ''}last 24 hours`} />
+              {!actuators.length && <p className="mn-empty m-0">Waiting for equipment data.</p>}
               <div className="mn-devs">
                 {actuators.map((act) => {
                   const on = isOn(act.status);
                   const unk = !(act.status in ACT_LABEL) || act.status === 'UNKNOWN';
                   return (
                     <button key={act.id} className={`mn-dev${on ? ' on' : ''}`} onClick={(e) => { openerRef.current = e.currentTarget; setActiveModalActuator(act); }}
-                      aria-label={`${act.name}, ${ACT_LABEL[act.status] || 'durum bilinmiyor'}, ayrıntılar`}>
+                      aria-label={`${act.name}, ${ACT_LABEL[act.status] || 'status unknown'}, details`}>
                       <span className="relative flex size-2.5 flex-none" aria-hidden="true">
                         {on && <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-50" />}
                         <span className={`relative inline-flex size-2.5 rounded-full ${on ? 'bg-emerald-500' : unk ? 'border border-dashed border-slate-500 bg-transparent' : 'bg-slate-300'}`} />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[.8125rem] font-medium" title={act.name}>{shortName(act.name)}</span>
-                        <span className="mt-0.5 block text-[.75rem] text-[#50635a] tabular-nums">{act.runtime_min == null ? 'Süre yok' : `${(act.runtime_min / 60).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} sa çalıştı`}</span>
+                        <span className="mt-0.5 block text-[.75rem] text-[#50635a] tabular-nums">{act.runtime_min == null ? 'No run time' : `${(act.runtime_min / 60).toLocaleString('en-GB', { maximumFractionDigits: 1 })} h run time`}</span>
                       </span>
                       <ActPill status={act.status} />
                     </button>
@@ -342,8 +342,8 @@ export default function Monitoring({ active = true }) {
 
           <BlurFade delay={0.34} className="mn-col">
             <section className="mn-panel h-full" aria-labelledby="mn-log-h">
-              <Head id="mn-log-h" title="Çalışma kayıtları" meta={`${allLogs.length} kayıt`} />
-              {!allLogs.length && <p className="mn-empty m-0">Henüz kayıt yok.</p>}
+              <Head id="mn-log-h" title="Activity log" meta={`${allLogs.length} entries`} />
+              {!allLogs.length && <p className="mn-empty m-0">No entries yet.</p>}
               <ol className="mn-log">
                 {logs.map((log, idx) => (
                   <li key={idx}>
@@ -352,7 +352,7 @@ export default function Monitoring({ active = true }) {
                   </li>
                 ))}
               </ol>
-              {allLogs.length > 5 && <button className="mn-link" onClick={() => setShowAllLogs((s) => !s)}>{showAllLogs ? 'Daha az göster' : `Tüm kayıtları göster (${allLogs.length})`}</button>}
+              {allLogs.length > 5 && <button className="mn-link" onClick={() => setShowAllLogs((s) => !s)}>{showAllLogs ? 'Show less' : `Show all entries (${allLogs.length})`}</button>}
             </section>
           </BlurFade>
         </div>
@@ -377,13 +377,13 @@ export default function Monitoring({ active = true }) {
             initial={{ opacity: 0, y: reduce ? 0 : 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: reduce ? 0 : 8 }} transition={{ duration: reduce ? 0 : 0.2, ease: 'easeOut' }}>
             <header>
               <h3 id="mn-dlg-h">{activeModalActuator.name}</h3>
-              <button className="mn-x" onClick={() => setActiveModalActuator(null)} aria-label="Kapat" autoFocus>✕</button>
+              <button className="mn-x" onClick={() => setActiveModalActuator(null)} aria-label="Close" autoFocus>✕</button>
             </header>
             <p className="mn-meta">{activeModalActuator.description}</p>
             <dl className="mn-dl">
-              <dt>Mevcut durum</dt><dd><ActPill status={activeModalActuator.status} /></dd>
-              <dt>24 saatlik çalışma</dt><dd>{activeModalActuator.runtime_min ?? '--'} dk{scadaData?.time && ` (${recordedText(scadaData.time)} itibarıyla)`}</dd>
-              <dt>Veri kaynağı</dt><dd>Marul serası kaydı (Wageningen, 2022)</dd>
+              <dt>Current status</dt><dd><ActPill status={activeModalActuator.status} /></dd>
+              <dt>24-hour run time</dt><dd>{activeModalActuator.runtime_min ?? '--'} min{scadaData?.time && ` (as of ${recordedText(scadaData.time)})`}</dd>
+              <dt>Data source</dt><dd>Lettuce greenhouse recording (Wageningen, 2022)</dd>
             </dl>
           </motion.div>
         </motion.div>

@@ -93,15 +93,15 @@ def read_root():
 async def api_telemetry(payload: dict):
     """Köprünün ilettiği sensör ölçümü: veritabanına yazılır ve arayüze canlı yayınlanır."""
     if not db.connected:  # kaydedilemeyecek mesaja "success" deme; köprü yeniden denesin
-        return JSONResponse(status_code=503, content={"detail": "Veritabanı bağlı değil"})
+        return JSONResponse(status_code=503, content={"detail": "Database is not connected"})
     if payload.get("sensor_id") != "GH_VERDIFY":  # Verdify arşivi yalnız saklanır; ekrandaki marul kaydına karışmasın
         await ws_manager.broadcast({"type": "sensor_update", "data": payload})
     try:
         await db.insert_metrics(payload)
     except (ValueError, TypeError) as e:  # bozuk ölçüm: yeniden denemek düzeltmez, köprü atar
-        return JSONResponse(status_code=422, content={"detail": f"Geçersiz ölçüm: {e}"})
+        return JSONResponse(status_code=422, content={"detail": f"Invalid reading: {e}"})
     except Exception:  # bağlantı/DNS: kaydedilmedi, köprü diske alıp sonra yeniden göndersin
-        return JSONResponse(status_code=503, content={"detail": "Ölçüm veritabanına yazılamadı"})
+        return JSONResponse(status_code=503, content={"detail": "Could not write the reading to the database"})
     return {"status": "success"}
 
 
@@ -134,7 +134,7 @@ async def api_alarms(limit: int = 20, date: str | None = None):
 @app.post("/api/alarms/{alarm_id}/ack")
 async def api_alarm_ack(alarm_id: int, date: str | None = None):
     if not await alarms.ack(alarm_id, date):
-        return JSONResponse(status_code=404, content={"detail": "alarm bulunamadı"})
+        return JSONResponse(status_code=404, content={"detail": "alarm not found"})
     return {"ok": True}
 
 
@@ -213,7 +213,7 @@ async def api_get_profile():
 @app.put("/api/profile")
 async def api_put_profile(p: ProfileIn):
     if not db.connected:
-        return JSONResponse(status_code=503, content={"detail": "Veritabanı bağlı değil"})
+        return JSONResponse(status_code=503, content={"detail": "Database is not connected"})
     return {"data": await db.update_profile(p.name.strip(), p.email or None)}
 
 
@@ -227,7 +227,7 @@ async def api_vision_history(limit: int = 50):
 async def api_vision_inspect_leaf(file: UploadFile = File(...)):
     contents = await file.read(MAX_UPLOAD + 1)
     if len(contents) > MAX_UPLOAD:
-        return JSONResponse(status_code=413, content={"detail": "Dosya 5 MB'dan büyük"})
+        return JSONResponse(status_code=413, content={"detail": "File is larger than 5 MB"})
     r = await asyncio.to_thread(leaf_diagnoser.diagnose, contents)  # model çalışırken event loop kilitlenmesin
     if r.get("source") == "onnx":
         await db.insert_leaf(file.filename, r)  # form: dosya adı, zaman ve model sonucu veritabanında tutulur

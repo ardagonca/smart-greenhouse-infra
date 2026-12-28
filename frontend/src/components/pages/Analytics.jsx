@@ -11,10 +11,10 @@ const RISK_THRESHOLD = 0.5; // olasılık skoru için görsel "yüksek risk" sı
 const VPD_REF_LOW = 0.8; // marul referans aralığının altı (kPa)
 const AXIS = { stroke: '#94a3b8', tick: { fontSize: 11, fill: '#94a3b8' }, tickLine: false, axisLine: false };
 const WET_RH = 85; // mildiyö için ıslaklık eşiğine yakın nem (Overview'daki ıslaklık eşiği %90)
-const RANGES = [{ hours: 24, label: '24 saat' }, { hours: 168, label: '7 gün' }, { hours: MAX_D * 24, label: 'Dikimden beri' }];
+const RANGES = [{ hours: 24, label: '24 hours' }, { hours: 168, label: '7 days' }, { hours: MAX_D * 24, label: 'Since planting' }];
 
-const fmt = (v) => (typeof v === 'number' ? v.toLocaleString('tr-TR', { maximumFractionDigits: 2 }) : v);
-const fullTime = (t) => new Date(t).toLocaleString('tr-TR', { timeZone: SERA_TZ, day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+const fmt = (v) => (typeof v === 'number' ? v.toLocaleString('en-GB', { maximumFractionDigits: 2 }) : v);
+const fullTime = (t) => new Date(t).toLocaleString('en-GB', { timeZone: SERA_TZ, day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 function ChartTip({ active, payload }) {
   if (!active || !payload?.length) return null;
@@ -25,7 +25,7 @@ function ChartTip({ active, payload }) {
       {payload.map((e) => (
         <div key={e.name}>
           {e.name}: <strong>{fmt(e.value)}</strong>
-          {e.dataKey === 'vpd' && typeof e.value === 'number' && e.value < VPD_ALARM && <span className="an-tip-flag"> ▲ Çok nemli</span>}
+          {e.dataKey === 'vpd' && typeof e.value === 'number' && e.value < VPD_ALARM && <span className="an-tip-flag"> ▲ Very humid</span>}
         </div>
       ))}
     </div>
@@ -36,7 +36,7 @@ const stats = (data, k) => {
   const v = data.map((d) => d[k]).filter((x) => typeof x === 'number');
   return v.length ? { avg: v.reduce((a, b) => a + b, 0) / v.length, min: Math.min(...v), max: Math.max(...v), n: v.length } : null;
 };
-const f1 = (x) => x.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
+const f1 = (x) => x.toLocaleString('en-GB', { maximumFractionDigits: 1 });
 const ITEM = { hidden: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: 'easeOut' } } };
 
 const ICONS = {
@@ -78,11 +78,11 @@ function Tile({ icon, label, value, d = 1, unit, sub, tone }) {
 }
 
 function downloadCsv(rows) {
-  const lines = ['zaman,sicaklik_c,nem,vpd_kpa,risk', ...rows.map(d => [d.time, d.temp, d.hum, d.vpd, d.risk].join(','))];
+  const lines = ['time,temperature_c,humidity,vpd_kpa,risk', ...rows.map(d => [d.time, d.temp, d.hum, d.vpd, d.risk].join(','))];
   const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = `gecmis-veri-${rows[0].time.slice(0, 10)}_${rows[rows.length - 1].time.slice(0, 10)}.csv`;
+  a.download = `historical-data-${rows[0].time.slice(0, 10)}_${rows[rows.length - 1].time.slice(0, 10)}.csv`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -106,7 +106,7 @@ export default function Analytics() {
         const opts = last - first > 36 * 60 * 60 * 1000
           ? { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }
           : { hour: '2-digit', minute: '2-digit' };
-        setData(rows.map(d => ({ ...d, temp: d.temp == null ? null : (d.temp - 32) * 5 / 9, timeLabel: new Date(d.time).toLocaleString('tr-TR', { ...opts, timeZone: SERA_TZ }) })));
+        setData(rows.map(d => ({ ...d, temp: d.temp == null ? null : (d.temp - 32) * 5 / 9, timeLabel: new Date(d.time).toLocaleString('en-GB', { ...opts, timeZone: SERA_TZ }) })));
         setFailed(false);
         setLoading(false);
       })
@@ -142,7 +142,7 @@ export default function Analytics() {
   const highVpd = vpds.length - inBand - lowVpd;
   const wet = data.filter(d => typeof d.hum === 'number' && d.hum >= WET_RH).length;
 
-  const period = loading || !data.length ? range.label : periodText(data[0].time, data[data.length - 1].time, range.hours === 24) + (range.hours > 168 ? ` (${Math.round(data.length / 24)} gün)` : '');
+  const period = loading || !data.length ? range.label : periodText(data[0].time, data[data.length - 1].time, range.hours === 24) + (range.hours > 168 ? ` (${Math.round(data.length / 24)} days)` : '');
 
   const container = { hidden: {}, show: { transition: { staggerChildren: reduce ? 0 : 0.1 } } };
 
@@ -150,11 +150,11 @@ export default function Analytics() {
     <main className="an">
       <div className="an-head">
         <div>
-          <h2>Geçmiş veri analizi</h2>
-          <p>{period} · marul serası kaydı · sera saati</p>
+          <h2>Historical data analysis</h2>
+          <p>{period} · lettuce greenhouse recording · greenhouse time</p>
         </div>
         <div className="an-tools">
-            <div className="an-seg" role="group" aria-label="Zaman aralığı">
+            <div className="an-seg" role="group" aria-label="Time range">
               {RANGES.map(r => (
                 <button key={r.hours} type="button" aria-pressed={range === r} className={range === r ? 'on' : ''} onClick={() => pick(r)}>
                   {range === r && <motion.span layoutId="an-seg-pill" className="an-seg-pill" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />}
@@ -162,35 +162,35 @@ export default function Analytics() {
                 </button>
               ))}
             </div>
-            {data.length > 0 && <button type="button" className="an-btn" onClick={() => downloadCsv(data)}>CSV indir</button>}
+            {data.length > 0 && <button type="button" className="an-btn" onClick={() => downloadCsv(data)}>Download CSV</button>}
         </div>
       </div>
 
       {loading ? (
-        <div className="an-state" role="status"><strong>Geçmiş veriler yükleniyor</strong>Sunucudan ölçümler alınıyor, birkaç saniye sürebilir.</div>
+        <div className="an-state" role="status"><strong>Loading historical data</strong>Fetching readings from the server, this can take a few seconds.</div>
       ) : failed ? (
-        <div className="an-state"><strong>Sunucuya ulaşılamadı</strong>Arka uç ({API}) kapalı olabilir. Sunucuyu başlatıp aralığı yeniden seçin.</div>
+        <div className="an-state"><strong>Could not reach the server</strong>The backend ({API}) may be off. Start it and select the range again.</div>
       ) : data.length === 0 ? (
-        <div className="an-state"><strong>{range.label} için kayıt yok</strong>Bu aralıkta sensör kaydı bulunmuyor olabilir. Daha geniş bir zaman aralığı seçin ya da sunucunun veri kaydettiğinden emin olun.</div>
+        <div className="an-state"><strong>No records for {range.label}</strong>There may be no sensor data in this range. Choose a longer range or check that the server is storing data.</div>
       ) : (
         <motion.div className="an-grid" variants={container} initial="hidden" animate="show">
-          <Tile icon="temp" label="Ortalama sıcaklık" value={sT?.avg} unit="°C" sub={sT ? `${f1(sT.min)} – ${f1(sT.max)} °C` : 'Veri yok'} />
-          <Tile icon="hum" label="Ortalama nem" value={sH?.avg} d={0} unit="%" sub={sH ? `%${f1(sH.min)} – %${f1(sH.max)}` : 'Veri yok'} />
-          <Tile icon="vpd" label="Ortalama VPD" value={sV?.avg} d={2} unit="kPa" sub={sV ? `${fmt(sV.min)} – ${fmt(sV.max)} kPa` : 'Veri yok'} />
+          <Tile icon="temp" label="Average temperature" value={sT?.avg} unit="°C" sub={sT ? `${f1(sT.min)} – ${f1(sT.max)} °C` : 'No data'} />
+          <Tile icon="hum" label="Average humidity" value={sH?.avg} d={0} unit="%" sub={sH ? `${f1(sH.min)} – ${f1(sH.max)}%` : 'No data'} />
+          <Tile icon="vpd" label="Average VPD" value={sV?.avg} d={2} unit="kPa" sub={sV ? `${fmt(sV.min)} – ${fmt(sV.max)} kPa` : 'No data'} />
           {hasRisk
-            ? <Tile icon="risk" label="En yüksek risk" value={peak} d={2} tone={peak >= RISK_THRESHOLD ? 'bad' : ''} sub={peak >= RISK_THRESHOLD ? `▲ ${fmt(RISK_THRESHOLD)} eşiği aşıldı` : `✓ ${fmt(RISK_THRESHOLD)} eşiğinin altında`} />
-            : <Tile icon="risk" label="Çok nemli" value={vpds.length ? humid : null} d={0} unit="saat" tone={humid > 0 ? 'bad' : ''} sub={`${humid > 0 ? '▲' : '✓'} VPD ${fmt(VPD_ALARM)} kPa altında`} />}
+            ? <Tile icon="risk" label="Peak risk" value={peak} d={2} tone={peak >= RISK_THRESHOLD ? 'bad' : ''} sub={peak >= RISK_THRESHOLD ? `▲ Above the ${fmt(RISK_THRESHOLD)} threshold` : `✓ Below the ${fmt(RISK_THRESHOLD)} threshold`} />
+            : <Tile icon="risk" label="Very humid" value={vpds.length ? humid : null} d={0} unit="hours" tone={humid > 0 ? 'bad' : ''} sub={`${humid > 0 ? '▲' : '✓'} VPD below ${fmt(VPD_ALARM)} kPa`} />}
 
           {/* Ana grafik: vurgulu sütunlar */}
           <motion.section variants={ITEM} className="an-card an-hero2" aria-labelledby="an-main">
-            <Head icon={hasRisk ? 'risk' : 'vpd'} id="an-main" title={hasRisk ? 'Hastalık riski skoru' : 'VPD (kPa)'}
-              meta={hasRisk ? `Turuncu: ${fmt(RISK_THRESHOLD)} eşiğini aşan saatler` : null} />
+            <Head icon={hasRisk ? 'risk' : 'vpd'} id="an-main" title={hasRisk ? 'Disease risk score' : 'VPD (kPa)'}
+              meta={hasRisk ? `Orange: hours above the ${fmt(RISK_THRESHOLD)} threshold` : null} />
             <div className="an-num">
               <b>{hasRisk ? fmt(peak) : sV ? fmt(Number(sV.avg.toFixed(2))) : '--'}</b>
-              <small>{hasRisk ? 'dönemin en yüksek skoru' : 'kPa ort.'}</small>
-              {!hasRisk && <span className="an-legend"><i className="o" />Çok nemli (&lt;{fmt(VPD_ALARM)}) <i className="g" />Referans (0,8–1,2) <i className="s" />Diğer</span>}
+              <small>{hasRisk ? 'highest score in the period' : 'kPa avg'}</small>
+              {!hasRisk && <span className="an-legend"><i className="o" />Very humid (&lt;{fmt(VPD_ALARM)}) <i className="g" />Reference (0.8–1.2) <i className="s" />Other</span>}
             </div>
-            <div className="an-hero-chart" role="img" aria-label={hasRisk ? `Risk skoru grafiği, en yüksek ${fmt(peak)}` : `VPD grafiği, ${vpds.length} saatin ${humid} tanesi ${fmt(VPD_ALARM)} kPa altında`}>
+            <div className="an-hero-chart" role="img" aria-label={hasRisk ? `Risk score chart, peak ${fmt(peak)}` : `VPD chart, ${humid} of ${vpds.length} hours below ${fmt(VPD_ALARM)} kPa`}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }} barCategoryGap="22%">
                   <CartesianGrid vertical={false} stroke="#eef1f4" />
@@ -198,7 +198,7 @@ export default function Analytics() {
                   <YAxis {...AXIS} domain={hasRisk ? [0, 1] : [0, 'auto']} width={40} tickFormatter={fmt} />
                   <Tooltip content={<ChartTip />} cursor={{ fill: '#0f172a08' }} />
                   <ReferenceLine y={hasRisk ? RISK_THRESHOLD : VPD_ALARM} stroke="#94a3b8" strokeDasharray="5 4" />
-                  <Bar dataKey={hasRisk ? 'risk' : 'vpd'} name={hasRisk ? 'Risk skoru' : 'VPD (kPa)'} radius={[3, 3, 0, 0]} isAnimationActive={animate} animationDuration={900}>
+                  <Bar dataKey={hasRisk ? 'risk' : 'vpd'} name={hasRisk ? 'Risk score' : 'VPD (kPa)'} radius={[3, 3, 0, 0]} isAnimationActive={animate} animationDuration={900}>
                     {data.map((d, i) => {
                       const v = hasRisk ? d.risk : d.vpd;
                       const c = v == null ? '#e2e8f0' : hasRisk ? (v >= RISK_THRESHOLD ? '#f47b2f' : '#cbd2d9') : v < VPD_ALARM ? '#f4a259' : v >= VPD_REF_LOW && v <= 1.2 ? '#6a9f45' : '#cbd2d9';
@@ -212,9 +212,9 @@ export default function Analytics() {
 
           {/* Sıcaklık: basamak + çizgili dolgu */}
           <motion.section variants={ITEM} className="an-card an-side" aria-labelledby="an-temp">
-            <Head icon="temp" id="an-temp" title="Sıcaklık" />
-            <div className="an-num"><b>{sT ? f1(sT.max) : '--'}</b><small>°C en yüksek</small></div>
-            <div className="an-side-chart" role="img" aria-label="Sıcaklık grafiği, °C">
+            <Head icon="temp" id="an-temp" title="Temperature" />
+            <div className="an-num"><b>{sT ? f1(sT.max) : '--'}</b><small>°C peak</small></div>
+            <div className="an-side-chart" role="img" aria-label="Temperature chart, °C">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
                   <defs>
@@ -227,7 +227,7 @@ export default function Analytics() {
                   <XAxis dataKey="timeLabel" {...AXIS} minTickGap={50} />
                   <YAxis {...AXIS} domain={['dataMin - 1', 'dataMax + 1']} width={40} tickFormatter={(v) => f1(v)} />
                   <Tooltip content={<ChartTip />} />
-                  <Area type="stepAfter" dataKey="temp" name="Sıcaklık (°C)" stroke="#6a9f45" strokeWidth={2} fill="url(#an-hatch)" isAnimationActive={animate} animationDuration={900} />
+                  <Area type="stepAfter" dataKey="temp" name="Temperature (°C)" stroke="#6a9f45" strokeWidth={2} fill="url(#an-hatch)" isAnimationActive={animate} animationDuration={900} />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -235,15 +235,15 @@ export default function Analytics() {
 
           {/* Nem: ince sütunlar, %85 ve üstü vurgulu */}
           <motion.section variants={ITEM} className="an-card an-half" aria-labelledby="an-hum">
-            <Head icon="hum" id="an-hum" title="Nem" meta={`≥%${WET_RH} nemli saat: ${wet}`} />
-            <div className="an-num"><b>{sH ? f1(sH.max) : '--'}</b><small>% en yüksek</small></div>
-            <div className="an-half-chart" role="img" aria-label={`Nem grafiği; ${wet} saat yüzde ${WET_RH} ve üstünde`}>
+            <Head icon="hum" id="an-hum" title="Humidity" meta={`hours at ≥${WET_RH}%: ${wet}`} />
+            <div className="an-num"><b>{sH ? f1(sH.max) : '--'}</b><small>% peak</small></div>
+            <div className="an-half-chart" role="img" aria-label={`Humidity chart; ${wet} hours at ${WET_RH} percent or above`}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} barCategoryGap="35%">
                   <XAxis dataKey="timeLabel" {...AXIS} minTickGap={50} />
                   <YAxis {...AXIS} domain={[0, 100]} width={32} />
                   <Tooltip content={<ChartTip />} cursor={{ fill: '#0f172a08' }} />
-                  <Bar dataKey="hum" name="Nem (%)" radius={[3, 3, 3, 3]} isAnimationActive={animate} animationDuration={900}>
+                  <Bar dataKey="hum" name="Humidity (%)" radius={[3, 3, 3, 3]} isAnimationActive={animate} animationDuration={900}>
                     {data.map((d, i) => <Cell key={i} fill={d.hum >= WET_RH ? '#0891b2' : '#d5dbe1'} />)}
                   </Bar>
                 </BarChart>
@@ -253,17 +253,17 @@ export default function Analytics() {
 
           {/* VPD hedef bandı özeti */}
           <motion.section variants={ITEM} className="an-card an-half" aria-labelledby="an-band">
-            <Head icon="band" id="an-band" title="VPD referans bandı" meta="0,8–1,2 kPa · marul" />
-            <div className="an-num"><b>{vpds.length ? `%${Math.round((inBand / vpds.length) * 100)}` : '--'}</b><small>sürenin bantta geçti</small></div>
+            <Head icon="band" id="an-band" title="VPD reference band" meta="0.8–1.2 kPa · lettuce" />
+            <div className="an-num"><b>{vpds.length ? `${Math.round((inBand / vpds.length) * 100)}%` : '--'}</b><small>of the time in the band</small></div>
             {vpds.length > 0 && (
               <>
-                <div className="an-band" role="img" aria-label={`${vpds.length} saatin ${inBand} tanesi referans aralıkta, ${lowVpd} tanesi düşük, ${highVpd} tanesi yüksek`}>
+                <div className="an-band" role="img" aria-label={`Of ${vpds.length} hours, ${inBand} within the reference range, ${lowVpd} low, ${highVpd} high`}>
                   {[[lowVpd, 'o'], [inBand, 'g'], [highVpd, 's']].map(([n, c]) => n > 0 && <i key={c} className={c} style={{ flexGrow: n }} />)}
                 </div>
                 <div className="an-band-legend">
-                  <span><i className="o" />Düşük <b>{lowVpd} sa</b></span>
-                  <span><i className="g" />Referans <b>{inBand} sa</b></span>
-                  <span><i className="s" />Yüksek <b>{highVpd} sa</b></span>
+                  <span><i className="o" />Low <b>{lowVpd} h</b></span>
+                  <span><i className="g" />Reference <b>{inBand} h</b></span>
+                  <span><i className="s" />High <b>{highVpd} h</b></span>
                 </div>
               </>
             )}

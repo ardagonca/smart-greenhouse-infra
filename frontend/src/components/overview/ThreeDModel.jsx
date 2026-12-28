@@ -39,7 +39,7 @@ function Loader() {
         whiteSpace: 'nowrap',
         fontSize: '0.85rem'
       }}>
-        🌱 3D Model Yükleniyor...
+        🌱 Loading 3D model…
       </div>
     </Html>
   );
@@ -75,7 +75,7 @@ class ErrorBoundary extends React.Component {
           flexDirection:'column'
         }}>
           <span style={{fontSize:'2rem', marginBottom:'12px'}}>⚠️</span>
-          <strong>3D Model Yüklenemedi</strong>
+          <strong>3D model failed to load</strong>
           <span style={{fontSize:'0.8rem', marginTop:'8px'}}>{this.state.errorMsg}</span>
           <button 
             onClick={() => this.setState({ hasError: false, errorMsg: '' })}
@@ -89,7 +89,7 @@ class ErrorBoundary extends React.Component {
               cursor: 'pointer'
             }}
           >
-            Yeniden Dene
+            Try again
           </button>
         </div>
       );
@@ -121,16 +121,16 @@ function modelAlerts(r, alarms) {
   // açık alarmlar (kapanmamış): onaylanmamışsa kırmızı, görüldüyse turuncu
   const out = alarms.filter((a) => !a.closed_at).map((a) => ({
     key: `alarm${a.id}`, tone: a.acknowledged_at ? "mid" : "high",
-    title: `Açık alarm${a.priority === "high" ? " · yüksek öncelik" : ""}`,
-    sub: [a.min_pred_vpd != null && `VPD tahmini ${a.min_pred_vpd.toFixed(2).replace(".", ",")} kPa`, `${new Date(a.opened_at).toLocaleTimeString("tr-TR", { timeZone: SERA_TZ, hour: "2-digit", minute: "2-digit" })} itibarıyla`, a.acknowledged_at && "görüldü"].filter(Boolean).join(" · "),
+    title: `Active alarm${a.priority === "high" ? " · high priority" : ""}`,
+    sub: [a.min_pred_vpd != null && `VPD forecast ${a.min_pred_vpd.toFixed(2)} kPa`, `since ${new Date(a.opened_at).toLocaleTimeString("en-GB", { timeZone: SERA_TZ, hour: "2-digit", minute: "2-digit" })}`, a.acknowledged_at && "seen"].filter(Boolean).join(" · "),
   }));
   if (!r || r.risk_probability == null) return out;
-  const pct = `%${Math.round(r.risk_probability * 100)}`;
-  if (r.is_high_risk) out.push({ key: "risk", tone: "high", title: "Yüksek nem riski", sub: `${pct} · 6 saat içinde çok nemli` });
-  else if (r.risk_probability >= 0.3) out.push({ key: "risk", tone: "mid", title: "Orta nem riski", sub: pct });
-  if (r.infection?.favorable) out.push({ key: "inf", tone: "high", title: "Mildiyö koşulu", sub: `${r.infection.morning_wet_h} sa yüksek nem` });
-  if (r.is_high_risk && r.priority === "high") out.push({ key: "leaf", tone: "high", title: "Yaprak bulgusu", sub: "Neme bağlı belirti" });
-  if (r.is_high_risk && r.advice?.length) out.push({ key: "adv", tone: "mid", title: "Öneri", sub: String(r.advice[0]).split(":")[0] });
+  const pct = `${Math.round(r.risk_probability * 100)}%`;
+  if (r.is_high_risk) out.push({ key: "risk", tone: "high", title: "High humidity risk", sub: `${pct} · very humid within 6 hours` });
+  else if (r.risk_probability >= 0.3) out.push({ key: "risk", tone: "mid", title: "Moderate humidity risk", sub: pct });
+  if (r.infection?.favorable) out.push({ key: "inf", tone: "high", title: "Downy mildew conditions", sub: `${r.infection.morning_wet_h} h of high humidity` });
+  if (r.is_high_risk && r.priority === "high") out.push({ key: "leaf", tone: "high", title: "Leaf finding", sub: "Moisture-related symptoms" });
+  if (r.is_high_risk && r.advice?.length) out.push({ key: "adv", tone: "mid", title: "Suggestion", sub: String(r.advice[0]).split(":")[0] });
   return out;
 }
 
@@ -169,12 +169,12 @@ function ThreeDModel({ active = true, aiRisk, date }) {
   return (
     <div className="center-col model-viewer" data-close={close}>
       <div className="model-toolbar">
-        <div role="group" aria-label="Kamera görünümü">
-          <button aria-pressed={!close} onClick={() => setClose(false)}>Genel</button>
-          <button aria-pressed={close} onClick={() => setClose(true)}>Sera</button>
+        <div role="group" aria-label="Camera view">
+          <button aria-pressed={!close} onClick={() => setClose(false)}>Overview</button>
+          <button aria-pressed={close} onClick={() => setClose(true)}>Greenhouse</button>
         </div>
         <button onClick={() => setIsRotating(!isRotating)}
-          title={isRotating ? "Dönmeyi Durdur" : "Döndür"}
+          title={isRotating ? "Stop rotation" : "Rotate"}
         >
           {isRotating ? (
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
@@ -216,18 +216,18 @@ function ThreeDModel({ active = true, aiRisk, date }) {
       
       <div className="overlay-info">
         <div>
-          <h2>{info?.name || 'Sera'}</h2>
+          <h2>{info?.name || 'Greenhouse'}</h2>
           <p style={{color: 'var(--text-muted)', fontSize: '0.9rem'}}>{info?.source || '--'}</p>
 
           <div style={{display: 'flex', gap: '8px 20px', marginTop: '12px', fontSize: '0.85rem', flexWrap: 'wrap'}}>
-            {field('Ürün', crop && `${crop.name} · ${crop.zone}`)}
-            {field('Dikim tarihi', crop?.planted_date && new Date(crop.planted_date).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', year: 'numeric' }))}
-            {field('Büyüme günü', crop && `${day} / ${crop.days_total}`)}
+            {field('Crop', crop && `${crop.name} · ${crop.zone}`)}
+            {field('Planted', crop?.planted_date && new Date(crop.planted_date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }))}
+            {field('Growth day', crop && `${day} / ${crop.days_total}`)}
           </div>
         </div>
 
         <div style={{textAlign: 'right'}}>
-          <div style={{color: 'var(--text-muted)', fontSize: '0.85rem'}}>Geçmiş kayıt, canlı değil</div>
+          <div style={{color: 'var(--text-muted)', fontSize: '0.85rem'}}>Past recording, not live</div>
           <div style={{fontSize: '1.25rem', fontWeight: '700'}}>{(date ? recordedText(`${date}T00:00`, false) : recordedText(info?.time)) || '--'}</div>
         </div>
       </div>

@@ -15,19 +15,19 @@ export default function CurrentConditions({ sensorData, isToday }) {
     <div className="panel ov-card">
       <div className="ov-head">
         <div>
-          <h3>{isToday ? 'Anlık koşullar' : 'Seçilen gün'}</h3>
-          <p className="ov-sub">{sensorData?.time ? `Kayıt · ${recordedText(sensorData.time, isToday)}` : 'Marul serası kaydı'}</p>
+          <h3>{isToday ? 'Current conditions' : 'Selected day'}</h3>
+          <p className="ov-sub">{sensorData?.time ? `Recording · ${recordedText(sensorData.time, isToday)}` : 'Lettuce greenhouse recording'}</p>
         </div>
-        <span className={`ov-live${sensorData ? ' on' : ''}`}>{sensorData ? 'Kayıt' : 'Veri yok'}</span>
+        <span className={`ov-live${sensorData ? ' on' : ''}`}>{sensorData ? 'Recording' : 'No data'}</span>
       </div>
 
       <div className="ov-kpis">
         <div className="ov-kpi dark">
-          <span>Sıcaklık</span>
+          <span>Temperature</span>
           <b><CountUp value={tempC} decimals={1} /><small>°C</small></b>
         </div>
         <div className="ov-kpi">
-          <span>Nem</span>
+          <span>Humidity</span>
           <b><CountUp value={humidity} decimals={0} /><small>%</small></b>
         </div>
         <div className="ov-kpi">
@@ -35,14 +35,14 @@ export default function CurrentConditions({ sensorData, isToday }) {
           <b><CountUp value={vpd} decimals={2} /><small>kPa</small></b>
         </div>
         <div className="ov-kpi">
-          <span>Çiy noktası</span>
+          <span>Dew point</span>
           <b><CountUp value={dewPoint} decimals={1} /><small>°C</small></b>
         </div>
       </div>
 
       <p className="ov-note">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-        <span>{isToday ? 'Canlı ölçüm değil: Hollanda’daki marul serasının kaydı gün gün oynatılıyor.' : 'Bu kayıt gününün ortalamaları.'}</span>
+        <span>{isToday ? 'Not live: a recording from a lettuce greenhouse in the Netherlands is replayed day by day.' : 'Averages for this recorded day.'}</span>
       </p>
     </div>
   );

@@ -10,7 +10,7 @@ const tone = (t, lo, hi) => {
 function Tip({ active, payload }) {
   if (!active || !payload?.length) return null;
   const d = payload[0].payload;
-  return <div className="ov-tip"><b>{d.time}</b>{d.temperature} °C · nem %{d.humidity ?? '--'}</div>;
+  return <div className="ov-tip"><b>{d.time}</b>{d.temperature} °C · humidity {d.humidity ?? '--'}%</div>;
 }
 
 export default React.memo(ClimateTrends);
@@ -51,23 +51,23 @@ function ClimateTrends({ selectedDate }) {
   const temps = pts.map(p => p.temperature);
   const lo = Math.min(...temps), hi = Math.max(...temps);
   const avg = temps.length ? temps.reduce((a, b) => a + b, 0) / temps.length : null;
-  const f1 = (v) => v.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
+  const f1 = (v) => v.toLocaleString('en-GB', { maximumFractionDigits: 1 });
 
   return (
     <div className="panel ov-card">
       <div className="ov-head">
         <div>
-          <h3>Günlük iklim</h3>
-          <p className="ov-sub">Saatlik sıcaklık · baloncuk boyutu nem</p>
+          <h3>Daily climate</h3>
+          <p className="ov-sub">Hourly temperature · bubble size is humidity</p>
         </div>
       </div>
-      {loading ? <div className="ov-empty">Eğilimler yükleniyor…</div> : !pts.length ? <div className="ov-empty">Bu tarih için saatlik kayıt yok.</div> : (
+      {loading ? <div className="ov-empty">Loading trends…</div> : !pts.length ? <div className="ov-empty">No hourly records for this date.</div> : (
         <>
           <div className="ov-big">
-            <b>{f1(avg)}</b><small>°C ort.</small>
+            <b>{f1(avg)}</b><small>°C avg</small>
             <span className="ov-delta">{f1(lo)} – {f1(hi)} °C</span>
           </div>
-          <div className="ov-bubbles" role="img" aria-label={`Saatlik sıcaklık, ${f1(lo)} ile ${f1(hi)} °C arası`}>
+          <div className="ov-bubbles" role="img" aria-label={`Hourly temperature, between ${f1(lo)} and ${f1(hi)} °C`}>
             <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
               <ScatterChart margin={{ top: 10, right: 12, left: 12, bottom: 0 }}>
                 <XAxis type="number" dataKey="h" domain={[0, 24]} ticks={[0, 6, 12, 18]} tickFormatter={(h) => `${String(h % 24).padStart(2, '0')}:00`} axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#94a3b8' }} />
