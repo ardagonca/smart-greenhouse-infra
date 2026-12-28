@@ -31,12 +31,12 @@ Verdify saatlik arşiv ─► publisher ─► MQTT ─► bridge ─► FastAPI
 
 1. **Tahmin:** Son 24 saatin sıcaklık, nem ve VPD'sinden sonraki 6 saatin ortalama VPD'si tahmin edilir (CNN-LSTM, 3 modelin ortalaması; ONNX ile çalışır).
 2. **Alarm (kural tabanlı):** Tahmin **2 ardışık saat** 0,40 kPa'nın altındaysa alarm açılır; tahmin 0,50 kPa'yı geçince kapanır (histerezis, kısa dalgalanmalarda alarm üretmez).
-3. **Görüntü:** Yüklenen marul yaprağı fotoğrafı 5 sınıfa ayrılır (sağlıklı, mildiyö, diğer mantar, bakteriyel, viral). Güven 0,7'nin altındaysa "Emin değilim" denir. Az fotoğraflı iki sınıfta (diğer mantar, bakteriyel) tür adı verilmez, sonuç "Neme bağlı hastalık, türü belirsiz" olarak gösterilir; nem alarmına etkisi değişmez. Sonuç veritabanına yazılır (`leaf_diagnosis`).
+3. **Görüntü:** Yüklenen marul yaprağı fotoğrafı 5 sınıfa ayrılır (sağlıklı, mildiyö, diğer mantar, bakteriyel, viral). Güven 0,7'nin altındaysa "Not sure" denir. Az fotoğraflı iki sınıfta (diğer mantar, bakteriyel) tür adı verilmez, sonuç "Moisture-related disease, type unclear" olarak gösterilir; nem alarmına etkisi değişmez. Sonuç veritabanına yazılır (`leaf_diagnosis`).
 4. **Birleştirme:** Alarm açıkken son 24 saatteki güvenilir yaprak sonucunda neme bağlı hastalık olasılığı ≥ 0,5 ise öncelik **yüksek** olur. Alarm kararını görüntü vermez, yalnız önceliği değiştirir.
 5. **Mildiyö enfeksiyon koşulu** (`app/ml/infection.py`): BREMCAST'ten uyarlanan kural. Gün doğumundan sonra en az 3 saat yaprak ıslak kalmışsa, bu sürede ortalama sıcaklık ≤ 20 °C ve sonraki 4 saatte ≤ 22 °C ise koşul oluşmuş sayılır (Kushalappa 2001; Wu ve ark. 2002, *Phytopathology* 92:631). Yaprak ıslaklığı sensörü olmadığı için nemin ≥ %90 olduğu saat ıslak kabul edilir. VPD alarmı riskin yaklaştığını, bu kural ise enfeksiyon için gereken koşulun gerçekleştiğini söyler.
 6. **Eylem önerisi** (`app/advice.py`): Alarm açıkken son saatteki ekipman durumuna göre en çok iki öneri verilir (ısıtma kapalıysa 1 °C artırmanın VPD etkisi, mutlak nem sabit varsayımıyla fiziksel olarak hesaplanır; pencereler kapalıysa arala; enerji perdesi kapalıysa arala). Sistem hiçbir ekipmanı çalıştırmaz.
-7. **Alarm geçmişi:** Kayıt oynatılırken geçmiş, kaydın son 14 gününden hesaplanır ve veritabanına yazılmaz (gerçek alarm değildir); "Gördüm" onayı API yeniden başlayınca silinir. Canlı kaynak bağlandığında açılış, kapanış ve öncelik `alarm_events` tablosuna yazılır.
-8. **Bildirim** (`app/notify.py`, isteğe bağlı): Alarm açılınca ve önceliği yükselince Telegram'a bir kez mesaj gider (5 dakikada bir bakılır, gönderilemezse yeniden denenir). Kayıt oynatılırken mesajda "GEÇMİŞ KAYIT, gerçek alarm değil" yazar.
+7. **Alarm geçmişi:** Kayıt oynatılırken geçmiş, kaydın son 14 gününden hesaplanır ve veritabanına yazılmaz (gerçek alarm değildir); "Seen" onayı API yeniden başlayınca silinir. Canlı kaynak bağlandığında açılış, kapanış ve öncelik `alarm_events` tablosuna yazılır.
+8. **Bildirim** (`app/notify.py`, isteğe bağlı): Alarm açılınca ve önceliği yükselince Telegram'a bir kez mesaj gider (5 dakikada bir bakılır, gönderilemezse yeniden denenir). Kayıt oynatılırken mesajda "PAST RECORDING, not a real alarm" yazar.
 
 ## Çalıştırma
 
@@ -122,7 +122,7 @@ Eğitime PlantSeg'deki diğer bitkilerin aynı tür hastalık fotoğrafları da 
 
 Aynı fotoğrafın kopyaları (döndürme, kırpma, gürültü) tek grupta tutulur, eğitim ve teste birlikte düşmez. Kenarlardaki filigran ve açıklama yazıları modele ipucu olmasın diye görüntülerin ortadaki %70'i kullanılır.
 
-- **Güven kalibrasyonu** (`ml_vision/calibrate.py`): Çapraz doğrulama tahminlerinde beklenen kalibrasyon hatası (ECE) 0,029; sıcaklık ölçekleme T = 0,95 buldu, yani model zaten iyi kalibre ve ölçekleme kazanç sağlamıyor. Güveni ≥ 0,7 olan tahminlerin %89'u doğru; fotoğrafların %24'ünde "Emin değilim" denir. 0,7 eşiği korundu.
+- **Güven kalibrasyonu** (`ml_vision/calibrate.py`): Çapraz doğrulama tahminlerinde beklenen kalibrasyon hatası (ECE) 0,029; sıcaklık ölçekleme T = 0,95 buldu, yani model zaten iyi kalibre ve ölçekleme kazanç sağlamıyor. Güveni ≥ 0,7 olan tahminlerin %89'u doğru; fotoğrafların %24'ünde "Not sure" denir. 0,7 eşiği korundu.
 - **Karar haritası:** Fotoğraf 4×4 karoya bölünür; her karo kapatıldığında modelin güveninin ne kadar düştüğü arayüzde kırmızı katman olarak gösterilir (modelin baktığı orta %70'lik alan üzerinde). 7×7 ızgara CPU'da ~9 sn sürdüğü için 4×4 seçildi; analiz süresi ~0,4 sn'den ~3 sn'ye çıkar.
 
 ## Sınırlılıklar

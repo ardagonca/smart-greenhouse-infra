@@ -44,8 +44,6 @@ function createWindow() {
 
   if (VITE_DEV_SERVER_URL) {
     mainWindow.loadURL(VITE_DEV_SERVER_URL);
-    // Open DevTools in development to see exact console logs and errors
-    mainWindow.webContents.openDevTools();
   } else {
     // When built, vite-plugin-electron puts the electron output in dist-electron
     // and the react output in dist.

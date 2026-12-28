@@ -980,8 +980,8 @@ function useSignTexture() {
     const g = c.getContext('2d');
     g.fillStyle = '#f7f9fa'; g.fillRect(0, 0, 256, 128);
     g.fillStyle = '#22c55e'; g.fillRect(0, 0, 256, 22);
-    g.fillStyle = '#1e293b'; g.font = 'bold 46px sans-serif'; g.fillText('MARUL', 18, 80);
-    g.fillStyle = '#64748b'; g.font = '24px sans-serif'; g.fillText('Serası', 20, 112);
+    g.fillStyle = '#1e293b'; g.font = 'bold 46px sans-serif'; g.fillText('LETTUCE', 18, 80, 220);
+    g.fillStyle = '#64748b'; g.font = '24px sans-serif'; g.fillText('Greenhouse', 20, 112);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     return t;

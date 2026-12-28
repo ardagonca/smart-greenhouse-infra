@@ -1,6 +1,5 @@
 /* Katman sırası: Tailwind yardımcı sınıfları taban sıfırlamayı ezebilsin */
 @layer theme, base, utilities;
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
 /* Tailwind (Magic UI için): preflight bilerek yok, mevcut stiller bozulmasın */
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
@@ -36,8 +35,10 @@
   }
 }
 
+button, input, select, textarea { font-family: inherit; } /* tarayıcı bunlara kendi fontunu verir */
+
 body {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Outfit Variable', sans-serif;
   background-color: var(--bg-main);
   color: var(--text-main);
   width: 100vw;

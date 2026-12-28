@@ -17,23 +17,23 @@ async function getJson(path, signal) {
 function ageText(date, now) {
   if (!date || isNaN(date)) return null;
   const s = Math.max(0, Math.round((now - date) / 1000));
-  if (s < 60) return 'az önce';
+  if (s < 60) return 'just now';
   const m = Math.round(s / 60);
-  if (m < 60) return `${m} dk önce`;
+  if (m < 60) return `${m} min ago`;
   const h = s / 3600;
-  if (h < 48) return `${h.toFixed(1).replace('.', ',')} saat önce`;
-  return `${Math.round(h / 24)} gün önce`;
+  if (h < 48) return `${h.toFixed(1)} h ago`;
+  return `${Math.round(h / 24)} days ago`;
 }
 
 const STATE = {
-  unk: { label: 'Bilinmiyor', icon: '?' },
-  ok: { label: 'Çalışıyor', icon: '✓' },
-  warn: { label: 'Dikkat', icon: '!' },
-  bad: { label: 'Ulaşılamıyor', icon: '✕' },
-  load: { label: 'Kontrol ediliyor', icon: '…' },
+  unk: { label: 'Unknown', icon: '?' },
+  ok: { label: 'Working', icon: '✓' },
+  warn: { label: 'Attention', icon: '!' },
+  bad: { label: 'Unreachable', icon: '✕' },
+  load: { label: 'Checking', icon: '…' },
 };
 
-const API_DOWN = 'Backend kapalı olabilir. Docker\'ın çalıştığını kontrol edin: docker compose up -d';
+const API_DOWN = 'The backend may be off. Check that Docker is running: docker compose up -d';
 
 async function probe(sensorAt) {
   const ctl = new AbortController();
@@ -46,37 +46,37 @@ async function probe(sensorAt) {
 
   const r = {};
   r.api = root.e
-    ? { state: 'bad', detail: 'API yanıt vermiyor.', action: API_DOWN }
-    : { state: 'ok', detail: `Backend yanıt veriyor (${API}).` };
+    ? { state: 'bad', detail: 'The API is not responding.', action: API_DOWN }
+    : { state: 'ok', detail: `The backend is responding (${API}).` };
 
-  const down = (what) => ({ state: 'bad', detail: `${what} alınamadı.`, action: root.e ? API_DOWN : 'Backend günlüklerine bakın: docker logs greenhouse_api' });
+  const down = (what) => ({ state: 'bad', detail: `Could not load the ${what}.`, action: root.e ? API_DOWN : 'Check the backend logs: docker logs greenhouse_api' });
 
   // Oynatılan marul kaydı
-  if (cond.e) r.record = down('Kayıt');
-  else r.record = { state: 'ok', detail: `Oynatılan an: ${recordedText(cond.v.data.time)}. Canlı ölçüm değildir.` };
+  if (cond.e) r.record = down('recording');
+  else r.record = { state: 'ok', detail: `Replaying: ${recordedText(cond.v.data.time)}. Not a live measurement.` };
 
   // Tahmin modeli
-  if (ml.e) r.model = down('Tahmin modeli');
-  else if (ml.v?.status && ml.v.status !== 'success') r.model = { state: 'bad', detail: ml.v.message || 'Model tahmin üretemedi.', action: 'Modeli eğitmek için: python -m app.ml.forecast' };
+  if (ml.e) r.model = down('forecast model');
+  else if (ml.v?.status && ml.v.status !== 'success') r.model = { state: 'bad', detail: ml.v.message || 'The model could not produce a forecast.', action: 'To train the model: python -m app.ml.forecast' };
   else {
-    r.model = { state: 'ok', detail: `6 saatlik VPD tahmini üretiliyor. Son girdi: ${recordedText(ml.v.as_of)}.` };
+    r.model = { state: 'ok', detail: `Producing 6-hour VPD forecasts. Last input: ${recordedText(ml.v.as_of)}.` };
   }
 
   // Arayüze akan veri (App'in WebSocket + dakikalık yenilemesi)
   r.stream = sensorAt
     ? (Date.now() - sensorAt > 300000
-        ? { state: 'warn', detail: 'Bu pencereye 5 dakikadır yeni veri gelmedi.', since: new Date(sensorAt), action: 'Sayfa dakikada bir kendini yeniler; sürerse uygulamayı yeniden başlatın.' }
-        : { state: 'ok', detail: 'Arayüz veri alıyor.', since: new Date(sensorAt), sinceLabel: 'Son alınan' })
-    : { state: 'warn', detail: 'Bu oturumda henüz veri alınmadı.', action: root.e ? API_DOWN : 'Birkaç saniye bekleyin; gelmezse API durumunu kontrol edin.' };
-  if (root.e) for (const k of ['record', 'model', 'stream']) r[k] = { state: 'unk', detail: "API'ye ulaşılamadığı için durum bilinmiyor." };
+        ? { state: 'warn', detail: 'No new data has reached this window for 5 minutes.', since: new Date(sensorAt), action: 'The page refreshes itself every minute; if this continues, restart the app.' }
+        : { state: 'ok', detail: 'The interface is receiving data.', since: new Date(sensorAt), sinceLabel: 'Last received' })
+    : { state: 'warn', detail: 'No data received in this session yet.', action: root.e ? API_DOWN : 'Wait a few seconds; if nothing arrives, check the API status.' };
+  if (root.e) for (const k of ['record', 'model', 'stream']) r[k] = { state: 'unk', detail: "Status unknown because the API cannot be reached." };
   return r;
 }
 
 const ROWS = [
-  ['api', 'API sunucusu'],
-  ['record', 'Marul serası kaydı'],
-  ['model', 'Tahmin modeli'],
-  ['stream', 'Arayüze veri akışı'],
+  ['api', 'API server'],
+  ['record', 'Lettuce greenhouse recording'],
+  ['model', 'Forecast model'],
+  ['stream', 'Data feed to the interface'],
 ];
 
 export default function SystemHealth({ sensorData }) {
@@ -119,15 +119,15 @@ export default function SystemHealth({ sensorData }) {
   const okCount = items.filter((i) => i.state === 'ok').length;
   const overall = !res ? 'load' : bad.length ? 'bad' : warn.length ? 'warn' : 'ok';
   const parts = [];
-  if (bad.length) parts.push(`${bad.length} bileşende sorun var`);
-  if (warn.length) parts.push(`${warn.length} bileşende dikkat gerekiyor`);
-  const title = { load: 'Sistem kontrol ediliyor', ok: 'Sistem sağlıklı' }[overall] || parts.join(', ');
+  if (bad.length) parts.push(`${bad.length} ${bad.length === 1 ? 'component has' : 'components have'} a problem`);
+  if (warn.length) parts.push(`${warn.length} ${warn.length === 1 ? 'component needs' : 'components need'} attention`);
+  const title = { load: 'Checking the system', ok: 'System is healthy' }[overall] || parts.join(', ');
   const apiDown = res?.api?.state === 'bad';
-  const summary = apiDown ? 'API sunucusuna ulaşılamıyor; diğer bileşenlerin durumu da güvenilir değil. Önce arka ucu başlatın.' : {
-    load: 'Bileşenler yoklanıyor.',
-    ok: 'Tüm bileşenler yanıt veriyor.',
-    warn: 'Sistem çalışıyor ancak bazı veriler gecikmiş olabilir. Ayrıntılar aşağıda.',
-    bad: 'Aşağıdaki kırmızı bileşenlere bakın; her birinin yanında ne yapılacağı yazıyor.',
+  const summary = apiDown ? 'The API server cannot be reached, so the status of the other components is not reliable either. Start the backend first.' : {
+    load: 'Checking the components.',
+    ok: 'All components are responding.',
+    warn: 'The system is working but some data may be delayed. Details below.',
+    bad: 'See the red components below; each one says what to do.',
   }[overall];
 
   return (
@@ -153,22 +153,22 @@ export default function SystemHealth({ sensorData }) {
           </AnimatePresence>
         </div>
         <div className="ov-kpi dark sh-count">
-          <span>Çalışan bileşen</span>
+          <span>Components working</span>
           <b>{res ? okCount : '--'}<small>/ {ROWS.length}</small></b>
         </div>
         <div className="sh-hero-side">
           <button type="button" className="sh-btn" onClick={() => { if (!busy) check(); }} aria-disabled={busy} aria-busy={busy}>
             {busy && <span className="sh-spin" aria-hidden="true" />}
-            {busy ? 'Kontrol ediliyor…' : 'Şimdi kontrol et'}
+            {busy ? 'Checking…' : 'Check now'}
           </button>
           <span className="sh-muted">
-            {checkedAt ? `Son kontrol: ${ageText(new Date(checkedAt), now)}` : 'Henüz kontrol edilmedi'}
+            {checkedAt ? `Last check: ${ageText(new Date(checkedAt), now)}` : 'Not checked yet'}
           </span>
         </div>
       </header>
 
       <motion.section
-        className="sh-list" aria-label="Bileşen durumları"
+        className="sh-list" aria-label="Component statuses"
         initial="hidden" animate="show"
         variants={{ show: { transition: { staggerChildren: rm ? 0 : 0.06 } } }}
       >
@@ -192,15 +192,15 @@ export default function SystemHealth({ sensorData }) {
                 {i.since && !isNaN(i.since) ? (
                   <>
                     <span className="sh-when-v">{ageText(i.since, now)}</span>
-                    <span className="sh-muted">{i.sinceLabel || 'Son veri'}</span>
+                    <span className="sh-muted">{i.sinceLabel || 'Last data'}</span>
                   </>
                 ) : null}
               </div>
             </div>
             <div className="sh-body">
               <h3>{i.name}</h3>
-              <p>{i.detail || 'Yanıt bekleniyor.'}</p>
-              {i.action && <p className="sh-action"><strong>Ne yapmalı:</strong> {i.action}</p>}
+              <p>{i.detail || 'Waiting for a response.'}</p>
+              {i.action && <p className="sh-action"><strong>What to do:</strong> {i.action}</p>}
             </div>
           </motion.article>
         ))}
@@ -209,7 +209,7 @@ export default function SystemHealth({ sensorData }) {
       <ModelComparison />
 
       <p className="sh-note sh-muted">
-        Veri kaynağı: 3. Otonom Sera Yarışması, Wageningen Üniversitesi, Bleiswijk 2022 (doi.org/10.4121/21960932, CC BY 4.0). Tarihler kaydın gerçek tarihleridir.
+        Data source: 3rd Autonomous Greenhouse Challenge, Wageningen University, Bleiswijk 2022 (doi.org/10.4121/21960932, CC BY 4.0). Dates are the real dates of the recording.
         Sayfa her 60 saniyede bir kendini yeniler (sekme gizliyken durur).
       </p>
     </main>

@@ -23,8 +23,9 @@ ANCHOR = pd.Timestamp("2026-12-24")  # döngünün başladığı gün
 MAX_D = 43  # dikimden hasada gün sayısı: geçmiş grafiklerinin en uzun aralığı
 PIPE_ON = 5  # °C: ısıtma borusu havadan bu kadar sıcaksa ısıtma çalışıyor sayılır (kayıtta ayrı ısıtıcı durumu yok)
 VENT_ON = 1  # %: pencere açıklığı
-EQUIP = {"heat": "Isıtma borusu", "vent": "Havalandırma pencereleri", "screen": "Enerji perdesi"}
-ZONES = {"cva": "Bölme 1", "koala": "Bölme 2", "digital-cucumbers": "Bölme 3", "reference": "Bölme 4 (uzman)"}
+EQUIP = {"heat": "Heating pipe", "vent": "Vents", "screen": "Energy screen"}
+ACT = {"heat": ("on", "off"), "vent": ("opened", "closed"), "screen": ("closed", "opened")}  # _on doğru/yanlış olunca; perde için "çalışıyor" = kapalı
+ZONES = {"cva": "Compartment 1", "koala": "Compartment 2", "digital-cucumbers": "Compartment 3", "reference": "Compartment 4 (expert)"}
 
 
 def es(t):
@@ -102,7 +103,7 @@ class LettuceReplay:
             d, end = self._until(end_date), pd.Timestamp(end_date) + pd.Timedelta(days=1)
         d = d[(d.index < end) & (d.index >= end - pd.Timedelta(hours=hours))]
         if d.empty:
-            raise ValueError("Bu tarih için kayıt yok")
+            raise ValueError("No recording for this date")
         return hourly(d)
 
     # ---------- Overview ----------
@@ -137,9 +138,9 @@ class LettuceReplay:
         h = harvests()[EXP, TEAM]
         now = self._now()
         age = (now - pd.Timestamp(h["planted"])).days
-        return {"name": "Marul serası", "time": now.isoformat(), "first_day": h["planted"], "last_day": str((pd.Timestamp(h["harvested"]) - pd.Timedelta(days=1)).date()),
-                "source": "Wageningen Üniversitesi, Bleiswijk (Hollanda)",
-                "crop": {"name": "Marul", "zone": ZONES[TEAM], "planted_date": h["planted"], "day": age,
+        return {"name": "Lettuce greenhouse", "time": now.isoformat(), "first_day": h["planted"], "last_day": str((pd.Timestamp(h["harvested"]) - pd.Timedelta(days=1)).date()),
+                "source": "Wageningen University, Bleiswijk (Netherlands)",
+                "crop": {"name": "Lettuce", "zone": ZONES[TEAM], "planted_date": h["planted"], "day": age,
                          "days_total": (pd.Timestamp(h["harvested"]) - pd.Timestamp(h["planted"])).days}}
 
     # ---------- Hava ----------
@@ -198,7 +199,7 @@ class LettuceReplay:
         """Ekipmanın açılıp kapandığı anlar, yeniden eskiye."""
         on = self._on(self._past().tail(48 * 12))
         flips = on[on.ne(on.shift()).any(axis=1)].iloc[1:].index[::-1]
-        ev = [{"time": t.strftime("%Y-%m-%d %H:%M"), "message": f"{EQUIP[k]} {'açıldı' if on.at[t, k] else 'kapandı'}"}
+        ev = [{"time": t.strftime("%Y-%m-%d %H:%M"), "message": f"{EQUIP[k]}: {ACT[k][0 if on.at[t, k] else 1]}"}
               for t in flips[:limit] for k in on if on.at[t, k] != on[k].shift()[t]]
         return ev[:limit]
 
@@ -206,7 +207,7 @@ class LettuceReplay:
         cur = {k: self._past(k).iloc[-1] for k in ZONES}
         me, last, day = cur[TEAM], self._past().tail(1), self.runtime_last_hours(24)
         on = self._on(last).iloc[-1]
-        detail = {"heat": f"Boru sıcaklığı {_r(me['pipe'])} °C" if me["pipe"] > 0 else "Boruda sıcak su dolaşmıyor", "vent": f"Açıklık %{_r(me['vent'], 0):.0f}", "screen": f"Kapalılık %{_r(me['screen'], 0):.0f}"}
+        detail = {"heat": f"Pipe temperature {_r(me['pipe'])} °C" if me["pipe"] > 0 else "No hot water in the pipe", "vent": f"{_r(me['vent'], 0):.0f}% open", "screen": f"{_r(me['screen'], 0):.0f}% closed"}
         return {"actuators": [{"id": k, "name": n, "status": ("OPEN" if on[k] else "CLOSED") if k == "vent" else ("RUNNING" if on[k] else "IDLE"),
                                "runtime_min": day[k], "description": detail[k]} for k, n in EQUIP.items()],
                 "zones": [{"id": k, "name": ZONES[k], "temperature_c": _r(r.temp), "humidity_pct": _r(r.hum), "vpd_kpa": _r(r.vpd, 2)} for k, r in cur.items()],

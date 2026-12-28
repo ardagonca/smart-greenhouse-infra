@@ -13,15 +13,15 @@ CONF_MIN = 0.7
 PLANT_MIN = 0.12  # karenin en az %12'si bitki tonunda olmalı (yaprak fotoğraflarında tipik %30+)
 # Az fotoğraflı iki sınıf (görmediği fotoğrafta F1 0,33 ve 0,59): sonuçta tür adı verilmez, yalnız "neme bağlı" denir
 WEAK = ("other_fungal", "bacterial")
-WEAK_LABEL = "Neme bağlı hastalık, türü belirsiz"
-WEAK_ADVICE = "Hastalıklı yaprakları ayırın, havalandırmayı artırın, üstten sulamadan ve ıslak bitkiye dokunmaktan kaçının. Mantar mı bakteri mi olduğu fotoğraftan güvenilir ayrılamıyor; tür için uzmana danışın."
+WEAK_LABEL = "Moisture-related disease, type unclear"
+WEAK_ADVICE = "Remove diseased leaves, increase ventilation, and avoid overhead watering and touching wet plants. The photo cannot reliably show whether it is fungal or bacterial; ask an expert to identify the type."
 # sınıf -> (Türkçe ad, öneri); sıra lettuce_eval.json "classes" ile aynı olmak zorunda değil, ada göre bakılır
 LETTUCE = {
-    "healthy": ("Belirgin hastalık belirtisi yok", "Belirti görülmedi; bu, yaprağın kesin sağlıklı olduğu anlamına gelmez (solgunluk ve besin eksikliği tanınmaz). İzlemeye devam edin."),
-    "downy_mildew": ("Mildiyö (Bremia lactucae)", "Nemi düşürün, havalandırmayı artırın, yaprakları ıslatmadan sulayın; hastalıklı yaprakları uzaklaştırın. Kesin tanı için uzmana danışın."),
-    "other_fungal": ("Diğer mantar (külleme / Septoria)", WEAK_ADVICE),
-    "bacterial": ("Bakteriyel yaprak lekesi", WEAK_ADVICE),
-    "viral": ("Viral hastalık (marul mozaiği)", "Bitkiyi ayırın, yaprak biti ve diğer taşıyıcıları kontrol edin. Uzman doğrulaması gerekir."),
+    "healthy": ("No clear signs of disease", "No symptoms found; this does not guarantee the leaf is healthy (wilting and nutrient deficiency are not recognised). Keep monitoring."),
+    "downy_mildew": ("Downy mildew (Bremia lactucae)", "Lower the humidity, increase ventilation and water without wetting the leaves; remove diseased leaves. Ask an expert for a definite diagnosis."),
+    "other_fungal": ("Other fungal (powdery mildew / Septoria)", WEAK_ADVICE),
+    "bacterial": ("Bacterial leaf spot", WEAK_ADVICE),
+    "viral": ("Viral disease (lettuce mosaic)", "Isolate the plant and check for aphids and other carriers. Needs confirmation by an expert."),
 }
 MOIST = ("downy_mildew", "other_fungal", "bacterial")  # neme bağlı hastalık sınıfları
 # 7x7 (yama 56, adım 28) CPU'da ~9 sn; 4x4 ayrık karolar ~3 sn, istek süresi için bunu seçtik
@@ -58,17 +58,17 @@ def color_rule(img):
     total = arr.sum(axis=2) + 1e-6
     g, r = float(np.mean(arr[:, :, 1] / total)), float(np.mean(arr[:, :, 0] / total))
     if r > 0.38 and g < 0.34:
-        diagnosis, severity, color = "Early Blight / Brown Spot (Erken Yanıklık / Leke)", "High Risk", "#ef4444"
-        recommendation = "Nem seviyesini %65 altına düşürün, havalandırma fanlarını çalıştırın ve fungisit kontrolü yapın."
+        diagnosis, severity, color = "Early blight / brown spot", "High Risk", "#ef4444"
+        recommendation = "Bring humidity below 65%, run the ventilation fans and review fungicide use."
     elif g > 0.33 and r > 0.34:
-        diagnosis, severity, color = "Nitrogen / Iron Chlorosis (Kloroz - Yaprak Sararması)", "Medium Risk", "#f59e0b"
-        recommendation = "Kök bölgesi gübre çözeltisinin EC ve pH değerlerini kontrol edin. Şelatlar takviye edilebilir."
+        diagnosis, severity, color = "Nitrogen / iron chlorosis (leaf yellowing)", "Medium Risk", "#f59e0b"
+        recommendation = "Check the EC and pH of the nutrient solution at the roots. Chelates can be added."
     else:
-        diagnosis, severity, color = "Healthy Vegetative Leaf (Sağlıklı Doku)", "Optimal", "#10b981"
-        recommendation = "Bitki fotosentez aktivitesi yüksek ve doku yapısı homojen. Mevcut iklim rejimini koruyun."
+        diagnosis, severity, color = "Healthy leaf tissue", "Optimal", "#10b981"
+        recommendation = "Photosynthesis is strong and the tissue is even. Keep the current climate settings."
     return {"status": "success", "diagnosis": diagnosis, "severity": severity, "color": color,
             "chlorophyll_index": round(g * 100, 1), "recommendation": recommendation,
-            "source": "color-rule", "note": "Model dosyası bulunamadı, renk kuralı kullanıldı"}
+            "source": "color-rule", "note": "Model file not found, the colour rule was used"}
 
 
 class LeafDiagnoser:
@@ -108,7 +108,7 @@ class LeafDiagnoser:
             pf = plant_fraction(img)
             if pf < PLANT_MIN:
                 return {"status": "not_leaf", "plant_fraction": round(pf, 3),
-                        "message": "Bu fotoğrafta yaprak bulunamadı. Marul yaprağını yakından, kareyi dolduracak şekilde çekip tekrar deneyin."}
+                        "message": "No leaf found in this photo. Take a close-up that fills the frame with the lettuce leaf and try again."}
             return self._classify(img)
         except Exception as e:
             return {"status": "error", "message": str(e)}
@@ -124,8 +124,8 @@ class LeafDiagnoser:
         top = top3[0]["class"]
         label = WEAK_LABEL if top in WEAK else top3[0]["label"]
         if not confident:
-            diagnosis, severity, color = f"Emin değilim — en olası: {label}", "Uncertain", "#f59e0b"
-            recommendation = "Sonuç güvenilir değil. Görüntü marul yaprağı olmayabilir ya da belirti modelin tanımadığı türdendir. Daha net, tek yapraklı ve düz arka planlı bir fotoğraf yükleyin."
+            diagnosis, severity, color = f"Not sure. Most likely: {label}", "Uncertain", "#f59e0b"
+            recommendation = "This result is not reliable. The image may not be a lettuce leaf, or the symptom may be one the model does not know. Upload a sharper photo of a single leaf on a plain background."
         else:
             diagnosis, recommendation = label, LETTUCE[top][1]
             severity, color = ("Optimal", "#10b981") if top == "healthy" else ("High Risk", "#ef4444")

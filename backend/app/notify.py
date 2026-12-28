@@ -36,4 +36,4 @@ if __name__ == "__main__":
         chats = {u["message"]["chat"]["id"] for u in _call("getUpdates") or [] if "message" in u}
         print("TELEGRAM_CHAT_ID:", *chats or ["bulunamadı; önce Telegram'da bota bir mesaj yazın, sonra yeniden deneyin"])
     else:
-        print("Deneme mesajı gönderildi" if send("Akıllı Sera: bildirimler çalışıyor.") else "Gönderilemedi")
+        print("Deneme mesajı gönderildi" if send("Smart Greenhouse: notifications are working.") else "Gönderilemedi")

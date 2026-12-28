@@ -3,7 +3,7 @@ import { useInView, useMotionValue, useReducedMotion, useSpring } from "motion/r
 
 import { cn } from "@/lib/utils"
 
-// Magic UI NumberTicker; uyarlama: tr-TR biçimi, azaltılmış harekette animasyonsuz
+// Magic UI NumberTicker; uyarlama: en-GB biçimi, azaltılmış harekette animasyonsuz
 export function NumberTicker({
   value,
   startValue = 0,
@@ -11,7 +11,7 @@ export function NumberTicker({
   delay = 0,
   className,
   decimalPlaces = 0,
-  locale = "tr-TR",
+  locale = "en-GB",
   ...props
 }) {
   const ref = useRef(null)

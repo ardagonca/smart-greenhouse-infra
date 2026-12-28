@@ -25,13 +25,13 @@ def alarm_priority(alarm, leaf, now):
 
 def alarm_text(a, tips, recorded):
     t = a["opened_at"] if isinstance(a["opened_at"], datetime) else datetime.fromisoformat(a["opened_at"])
-    vpd = f"{a['min_pred_vpd']:.2f}".replace(".", ",")
+    vpd = f"{a['min_pred_vpd']:.2f}"
     return "\n".join([
-        "Nem alarmı" + (" (yüksek öncelik: yaprakta neme bağlı hastalık belirtisi)" if a["priority"] == "high" else ""),
-        *(["GEÇMİŞ KAYIT, gerçek alarm değil"] if recorded else []),
-        f"Açılış: {t.astimezone(ZoneInfo(TZ)):%d.%m.%Y %H:%M} (sera saati)",
-        f"6 saatlik VPD tahmini en düşük {vpd} kPa",
-        *(f"Öneri: {x}" for x in tips)])
+        "Humidity alarm" + (" (high priority: leaf shows signs of moisture-related disease)" if a["priority"] == "high" else ""),
+        *(["PAST RECORDING, not a real alarm"] if recorded else []),
+        f"Opened: {t.astimezone(ZoneInfo(TZ)):%d.%m.%Y %H:%M} (greenhouse time)",
+        f"Lowest 6-hour VPD forecast {vpd} kPa",
+        *(f"Suggestion: {x}" for x in tips)])
 
 
 class AlarmService:
@@ -169,7 +169,7 @@ if __name__ == "__main__":
         ok = lambda t: sent.append(t) or True
         assert not await a.notify(lambda t: False, path)  # gönderilemedi: işaretlenmez
         assert await a.notify(ok, path) and not await a.notify(ok, path), "aynı alarm bir kez"
-        assert "GEÇMİŞ KAYIT" in sent[0] and "17.02.2022 20:00" in sent[0] and "0,12" in sent[0]
+        assert "PAST RECORDING" in sent[0] and "17.02.2022 20:00" in sent[0] and "0.12" in sent[0]
         ev["priority"] = "high"
         assert await a.notify(ok, path) and not await a.notify(ok, path), "öncelik yükselince bir kez daha"
         ev["priority"] = "normal"

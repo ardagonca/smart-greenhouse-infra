@@ -63,9 +63,9 @@ export default function WeatherMap({ sensorData }) {
     return () => clearInterval(interval);
   }, []);
 
-  const temp = weatherData?.temperature_c != null ? weatherData.temperature_c.toFixed(1).replace('.', ',') : '--';
+  const temp = weatherData?.temperature_c != null ? weatherData.temperature_c.toFixed(1) : '--';
   const humidity = weatherData?.humidity != null ? weatherData.humidity.toFixed(0) : '--';
-  const rain = weatherData ? (weatherData.raining ? 'Var' : 'Yok') : '--';
+  const rain = weatherData ? (weatherData.raining ? 'Yes' : 'No') : '--';
   const windSpeed = weatherData?.wind_speed_kmh != null ? weatherData.wind_speed_kmh.toFixed(1) : '--';
   
   // Use solar irradiance instead of PM2.5 since we have outdoor solar data
@@ -111,24 +111,24 @@ export default function WeatherMap({ sensorData }) {
       <div class="floating-bubbles-map-anchored" style="transform: scale(${clampedScale}); transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);">
         <div class="bubble bubble-rain">
           <div class="b-icon"><i></i><i></i><i></i></div>
-          <div class="label">Yağış</div>
+          <div class="label">Rain</div>
           <div class="value">${rain}</div>
         </div>
         <div class="bubble bubble-temp">
           <div class="b-icon"><i></i><i></i><i></i></div>
-          <div class="label">Sıcaklık</div>
+          <div class="label">Temperature</div>
           <div class="value">${temp}</div>
           <div class="unit">°C</div>
         </div>
         <div class="bubble bubble-humidity">
           <div class="b-icon"><i></i><i></i><i></i></div>
-          <div class="label">Nem</div>
+          <div class="label">Humidity</div>
           <div class="value">${humidity}</div>
           <div class="unit">%</div>
         </div>
         <div class="bubble bubble-aqi">
           <div class="b-icon"><i></i><i></i><i></i></div>
-          <div class="label">Güneş ışınımı</div>
+          <div class="label">Solar radiation</div>
           <div class="value">${solar}</div>
           <div class="unit">W/m²</div>
         </div>
@@ -154,7 +154,7 @@ export default function WeatherMap({ sensorData }) {
         <TileLayer
           url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}"
           maxZoom={16}
-          attribution='Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap katkıcıları'
+          attribution='Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors'
         />
         <TileLayer url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}" maxZoom={16} />
 
@@ -176,17 +176,17 @@ export default function WeatherMap({ sensorData }) {
         <motion.div className="glass-card pollution-card" {...cardIn(0)}>
           <div className="ov-head">
             <div>
-              <h3>Güneş ışınımı</h3>
-              <p className="ov-sub">Dış ortam · {periodText(solarTrend[0]?.time, solarTrend.at(-1)?.time)}{pollutionTab === 'REAL TIME' ? '' : ' · günlük tepe'}</p>
+              <h3>Solar radiation</h3>
+              <p className="ov-sub">Outdoors · {periodText(solarTrend[0]?.time, solarTrend.at(-1)?.time)}{pollutionTab === 'REAL TIME' ? '' : ' · daily peak'}</p>
             </div>
-            <div className="wm-seg" role="group" aria-label="Zaman aralığı">
-              {[['REAL TIME', '24 saat'], ['WEEKLY', '7 gün'], ['ALL', 'Dikimden beri']].map(([k, label]) => (
+            <div className="wm-seg" role="group" aria-label="Time range">
+              {[['REAL TIME', '24 hours'], ['WEEKLY', '7 days'], ['ALL', 'Since planting']].map(([k, label]) => (
                 <button key={k} type="button" aria-pressed={pollutionTab === k} className={pollutionTab === k ? 'on' : ''} onClick={() => setPollutionTab(k)}>{label}</button>
               ))}
             </div>
           </div>
           <div className="wm-row">
-            <div className="ov-big"><b>{solar}</b><small>W/m² şu an</small></div>
+            <div className="ov-big"><b>{solar}</b><small>W/m² now</small></div>
             <div className="chart-container wm-chart">
               <Reveal k={pollutionTab + activePollutionData.length}>
               <ResponsiveContainer width="100%" height="100%">
@@ -199,7 +199,7 @@ export default function WeatherMap({ sensorData }) {
                   </defs>
                   <XAxis dataKey="time" tickFormatter={trendLabel} axisLine={false} tickLine={false} tick={{fill: '#94a3b8', fontSize: 11}} minTickGap={24} />
                   <YAxis hide domain={['dataMin - 10', 'dataMax + 10']} />
-                  <RechartsTooltip contentStyle={{ borderRadius: 10, border: 'none', boxShadow: '0 6px 20px #0f172a1f', fontSize: 12 }} labelFormatter={trendLabel} formatter={(v) => [`${v} W/m²`, 'Işınım']} />
+                  <RechartsTooltip contentStyle={{ borderRadius: 10, border: 'none', boxShadow: '0 6px 20px #0f172a1f', fontSize: 12 }} labelFormatter={trendLabel} formatter={(v) => [`${v} W/m²`, 'Radiation']} />
                   <Area isAnimationActive={false} type="monotone" dataKey="value" stroke="#f47b2f" strokeWidth={2.5} fillOpacity={1} fill="url(#colorValue)" />
                 </AreaChart>
               </ResponsiveContainer>
@@ -211,22 +211,22 @@ export default function WeatherMap({ sensorData }) {
         <motion.div className="glass-card airflow-card" {...cardIn(1)}>
           <div className="ov-head" style={{ width: '100%' }}>
             <div>
-              <h3>Rüzgâr</h3>
-              <p className="ov-sub">Dış ortam · {weatherData?.time ? `kayıt ${recordedText(weatherData.time)}` : 'yön ve hız'}</p>
+              <h3>Wind</h3>
+              <p className="ov-sub">Outdoors · {weatherData?.time ? `recording ${recordedText(weatherData.time)}` : 'direction and speed'}</p>
             </div>
           </div>
           <div className="airflow-content">
-            <div className="ov-big wm-wind"><b><CountUp value={windSpeed} /></b><small>km/sa</small></div>
+            <div className="ov-big wm-wind"><b><CountUp value={windSpeed} /></b><small>km/h</small></div>
 
-            <div className="compass-radar" role="img" aria-label={weatherData?.wind_direction_deg != null ? `Rüzgâr yönü ${Math.round(windDir)} derece` : 'Rüzgâr yönü yok'}>
+            <div className="compass-radar" role="img" aria-label={weatherData?.wind_direction_deg != null ? `Wind direction ${Math.round(windDir)} degrees` : 'No wind direction'}>
               <div className="compass-center">
-                <span className="val">{windSpeedNum > 0 ? (windSpeedNum / 3.6).toFixed(1).replace('.', ',') : '0,0'}</span>
+                <span className="val">{windSpeedNum > 0 ? (windSpeedNum / 3.6).toFixed(1) : '0.0'}</span>
                 <span className="unit">m/s</span>
               </div>
-              <span className="dir n">K</span>
-              <span className="dir e">D</span>
-              <span className="dir s">G</span>
-              <span className="dir w">B</span>
+              <span className="dir n">N</span>
+              <span className="dir e">E</span>
+              <span className="dir s">S</span>
+              <span className="dir w">W</span>
               <span className="dot dot-ne"></span>
               <span className="dot dot-se"></span>
               <span className="dot dot-sw"></span>
@@ -236,20 +236,20 @@ export default function WeatherMap({ sensorData }) {
             </div>
           </div>
           <div className={`ov-msg ${weatherData?.wind_speed_kmh == null ? 'none' : 'low'}`} style={{ width: '100%', boxSizing: 'border-box' }}>
-            <strong>{weatherData?.wind_speed_kmh == null ? 'Rüzgâr verisi yok' : windSpeedNum >= 5 ? 'Hava hareketi var' : 'Sakin hava'}</strong>
-            {weatherData?.wind_speed_kmh == null ? 'Veri kaynağı rüzgârı yayınlamıyor' : windSpeedNum >= 5 ? `Dış ortamda ${windSpeed.replace('.', ',')} km/sa rüzgâr` : 'Şu an dışarıda hava hareketi az'}
+            <strong>{weatherData?.wind_speed_kmh == null ? 'No wind data' : windSpeedNum >= 5 ? 'Air is moving' : 'Calm air'}</strong>
+            {weatherData?.wind_speed_kmh == null ? 'The data source does not report wind' : windSpeedNum >= 5 ? `Outdoor wind at ${windSpeed} km/h` : 'Little air movement outside right now'}
           </div>
         </motion.div>
 
         <motion.div className="glass-card carbon-card" {...cardIn(2)}>
           <div className="ov-head">
             <div>
-              <h3>Çiy noktası</h3>
-              <p className="ov-sub">Dış ortam · {periodText(dewTrend[0]?.time, dewTrend.at(-1)?.time)}</p>
+              <h3>Dew point</h3>
+              <p className="ov-sub">Outdoors · {periodText(dewTrend[0]?.time, dewTrend.at(-1)?.time)}</p>
             </div>
             <div className="legend">
-              <span className="dot current"></span> Çiy noktası
-              <span className="dot baseline"></span> Hava
+              <span className="dot current"></span> Dew point
+              <span className="dot baseline"></span> Air
             </div>
           </div>
           <div className="chart-container" style={{height: '72px'}}>
@@ -258,7 +258,7 @@ export default function WeatherMap({ sensorData }) {
               <LineChart data={carbonData}>
                 <XAxis dataKey="time" hide />
                 <YAxis hide domain={['auto', 'auto']} />
-                <RechartsTooltip contentStyle={{ borderRadius: 10, border: 'none', boxShadow: '0 6px 20px #0f172a1f', fontSize: 12 }} labelFormatter={trendLabel} formatter={(v, n) => [`${v} °C`, n === 'current' ? 'Çiy noktası' : 'Hava']} />
+                <RechartsTooltip contentStyle={{ borderRadius: 10, border: 'none', boxShadow: '0 6px 20px #0f172a1f', fontSize: 12 }} labelFormatter={trendLabel} formatter={(v, n) => [`${v} °C`, n === 'current' ? 'Dew point' : 'Air']} />
                 <Line isAnimationActive={false} type="monotone" dataKey="current" stroke="#10b981" strokeWidth={2.5} dot={false} />
                 <Line isAnimationActive={false} type="monotone" dataKey="baseline" stroke="#3b82f6" strokeWidth={2.5} dot={false} />
               </LineChart>
@@ -266,7 +266,7 @@ export default function WeatherMap({ sensorData }) {
             </Reveal>
           </div>
           <div className="ov-kpi dark wm-indoor">
-            <span>Sera içi çiy noktası</span>
+            <span>Greenhouse dew point</span>
             <b><CountUp value={dewPoint} /><small>°C</small></b>
           </div>
         </motion.div>

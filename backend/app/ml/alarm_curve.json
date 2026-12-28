@@ -1,6 +1,6 @@
 {
- "event": "en az 3 saat nem ≥ %90",
- "rule": "2. deneyde olayların en az %90'ını yakalayan en küçük eşik",
+ "event": "at least 3 hours with humidity ≥ 90%",
+ "rule": "the lowest threshold that catches at least 90% of the events in experiment 2",
  "k_on": 2,
  "curve": [
   {

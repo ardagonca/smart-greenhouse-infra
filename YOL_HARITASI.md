@@ -56,7 +56,7 @@ Mevcut ölçülmüş zayıflıklar: kışın alarmların yalnız %16'sı doğru,
 
 ### 8. Güven kalibrasyonu ve açıklanabilirlik — ✅ yapıldı (`ml_vision/calibrate.py`, `vision.occlusion_grid`)
 - Sonuç: model zaten kalibre (ECE 0,029, T = 0,95); karar haritası 4×4.
-- Modelin "%90 eminim" dediği sonuçların gerçekten yaklaşık %90'ının doğru olup olmadığı ölçülür (güvenilirlik diyagramı, ECE). Gerekirse sıcaklık ölçeklemesiyle düzeltilir; "Emin değilim" eşiği (0,7) bu ölçüme göre gözden geçirilir.
+- Modelin "%90 eminim" dediği sonuçların gerçekten yaklaşık %90'ının doğru olup olmadığı ölçülür (güvenilirlik diyagramı, ECE). Gerekirse sıcaklık ölçeklemesiyle düzeltilir; "Not sure" eşiği (0,7) bu ölçüme göre gözden geçirilir.
 - Kapatma (occlusion) haritası: fotoğrafın hangi bölgesinin karara etki ettiği arayüzde gösterilir. Bu yöntem ONNX modelle çalışır, ek kütüphane gerektirmez.
 
 ## Aşama 4: Sunum kalitesi

@@ -41,7 +41,7 @@ function App() {
       };
 
       ws.onerror = (err) => {
-        console.warn('WebSocket bağlantı uyarısı (yeniden deneniyor):', err?.message || 'bağlantı kurulamadı');
+        console.warn('WebSocket connection warning (retrying):', err?.message || 'could not connect');
         ws.close();
       };
     };
@@ -108,7 +108,7 @@ function App() {
   return (
     <div className={`dashboard-layout ${activeTab === 'Weather' ? 'weather-active' : ''} ${activeTab === 'Monitoring' ? 'monitoring-active' : ''}`}>
       <Header activeTab={activeTab} onTabChange={setActiveTab} />
-      {offline && <div style={{ background: '#fffbeb', color: '#b45309', border: '1px solid #fde68a', borderRadius: '12px', padding: '8px 16px', fontSize: '0.85rem', fontWeight: 600 }}>Sunucuya bağlanılıyor… (Docker açılıyorsa birkaç saniye sürebilir)</div>}
+      {offline && <div style={{ background: '#fffbeb', color: '#b45309', border: '1px solid #fde68a', borderRadius: '12px', padding: '8px 16px', fontSize: '0.85rem', fontWeight: 600 }}>Connecting to the server… (this can take a few seconds while Docker starts)</div>}
 
       <div style={{ display: activeTab === 'Overview' ? 'contents' : 'none' }}>
         <Overview sensorData={sensorData} aiRisk={aiRisk} active={activeTab === 'Overview'} />

@@ -58,7 +58,7 @@ def main():
     print("seçilen:", sel, "\naynı kural, GBM:", old, "\naynı kural, anlık VPD:", base)
     if sel["thr"] != THR:
         print(f"UYARI: canlı eşik {THR}, seçilen {sel['thr']} (app/ml/forecast.py)")
-    out = {"event": f"en az {MIN_H} saat nem ≥ %{RH}", "rule": f"2. deneyde olayların en az %{CATCH * 100:.0f}'ını yakalayan en küçük eşik",
+    out = {"event": f"at least {MIN_H} hours with humidity ≥ {RH}%", "rule": f"the lowest threshold that catches at least {CATCH * 100:.0f}% of the events in experiment 2",
            "k_on": K_ON, "curve": curve, "selected": sel, "instant": base, "gbm": old}
     with open(os.path.join("app", "ml", "alarm_curve.json"), "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
