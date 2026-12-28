@@ -17,6 +17,10 @@
 .mc-card-head h4 { margin: 0; font-size: 1rem; font-weight: 700; color: #0f172a; }
 .mc-card-head p { margin: 4px 0 0; font-size: 0.8rem; color: var(--text-soft); }
 
+.mc-facts { display: flex; flex-wrap: wrap; gap: 8px 36px; margin: 0; }
+.mc-facts dt { font-size: 0.8rem; color: var(--text-soft); }
+.mc-facts dd { margin: 2px 0 0; font-size: 1.35rem; font-weight: 600; color: #0f172a; }
+
 .mc-chart { height: 280px; min-width: 0; }
 
 .mc-legend { display: flex; gap: 14px; font-size: 0.75rem; color: var(--text-soft); font-weight: 600; }

@@ -29,7 +29,7 @@ Verdify saatlik arşiv ─► publisher ─► MQTT ─► bridge ─► FastAPI
 
 ## Karar mantığı
 
-1. **Tahmin:** Son 24 saatin sıcaklık, nem ve VPD'sinden sonraki 6 saatin ortalama VPD'si tahmin edilir (CNN-LSTM, 3 modelin ortalaması; ONNX ile çalışır).
+1. **Tahmin:** Son 24 saatin sıcaklık, nem ve VPD'sinden sonraki 6 saatin ortalama VPD'si tahmin edilir (CNN-LSTM, 3 modelin ortalaması; ONNX ile çalışır). "Forecast check" ekranı (Monitoring → Historical data) her saatin 6 saat önceki tahminini ölçülen değerle yan yana gösterir.
 2. **Alarm (kural tabanlı):** Tahmin **2 ardışık saat** 0,40 kPa'nın altındaysa alarm açılır; tahmin 0,50 kPa'yı geçince kapanır (histerezis, kısa dalgalanmalarda alarm üretmez).
 3. **Görüntü:** Yüklenen marul yaprağı fotoğrafı 5 sınıfa ayrılır (sağlıklı, mildiyö, diğer mantar, bakteriyel, viral). Güven 0,7'nin altındaysa "Not sure" denir. Az fotoğraflı iki sınıfta (diğer mantar, bakteriyel) tür adı verilmez, sonuç "Moisture-related disease, type unclear" olarak gösterilir; nem alarmına etkisi değişmez. Sonuç veritabanına yazılır (`leaf_diagnosis`).
 4. **Birleştirme:** Alarm açıkken son 24 saatteki güvenilir yaprak sonucunda neme bağlı hastalık olasılığı ≥ 0,5 ise öncelik **yüksek** olur. Alarm kararını görüntü vermez, yalnız önceliği değiştirir.

@@ -111,6 +111,19 @@ class VpdForecaster:
             raise ValueError("Son 24 saatte yeterli ölçüm yok")
         return df.index[pos], self.predict_x(np.stack([a[i - WIN + 1:i + 1] for i in pos]))
 
+    def check(self, df):
+        """Tahmin tuttu mu: her saatte, o saatte biten 6 saatin ölçülen ortalama VPD'si ve 6 saat önce yapılmış tahmini.
+        Son 6 saatlik tahminin ölçümü henüz yoktur (actual None)."""
+        times, preds = self.series(df)
+        fc = pd.Series(preds, times + pd.Timedelta(hours=HOR))
+        act = df["vpd"].rolling(HOR).mean().reindex(fc.index)
+        ok = act.notna()
+        humid, said = act[ok] < THR, fc[ok] < THR
+        return {"rows": [{"time": t.isoformat(), "forecast": round(float(p), 3), "actual": round(float(a), 3) if o else None}
+                         for t, p, a, o in zip(fc.index, fc, act, ok)],
+                "mae": round(float((fc - act)[ok].abs().mean()), 3) if ok.any() else None,
+                "humid": int(humid.sum()), "caught": int((humid & said).sum()), "false": int((said & ~humid).sum())}
+
     def predict(self, df):
         """df: 'şu an'a kadarki saatlik tablo (en az 24 saat). Alarm durumu geçmişe (histerezis) bağlı olduğu için tüm pencere tahmin edilir."""
         from app.ml.infection import daily
